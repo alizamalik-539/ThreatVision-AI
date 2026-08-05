@@ -67,12 +67,41 @@
         return json(Object.assign({}, DATA.stats, { packets_per_sec: nextPps() }));
     }
 
+    /* ---------- which detections actually have cached AI ----------
+     * Generation is bounded by provider quota, so only some detections carry a
+     * cached triage or report. Rather than let a visitor click into an empty
+     * modal, the buttons for missing content are removed from the DOM (see
+     * gateRowActions). These helpers are the single source of truth for that.
+     */
+    const hasTriage = (id) => Boolean(DATA.triage[String(id)]);
+    const hasReport = (id) => DATA.reports.includes(Number(id));
+    const hasAnyAI = (d) => hasTriage(d.id) || hasReport(d.id);
+
+    /* console.js renders no id into the DOM, so rows are matched back to their
+       detection by the three values it does render. Same IP, same second and
+       same confidence is the same flow for practical purposes. */
+    const rowKey = (ip, time, conf) => `${ip}|${time}|${conf}`;
+
+    function detectionKey(d) {
+        const t = String(d.timestamp || "").match(/\d{2}:\d{2}:\d{2}/);
+        const conf = d.cnn_confidence === undefined || d.cnn_confidence === null
+            ? "" : Number(d.cnn_confidence).toFixed(2);
+        return rowKey(d.src_ip, t ? t[0] : String(d.timestamp || ""), conf);
+    }
+
     function getDetections(params) {
         const page = parseInt(params.get("page") || "1", 10);
         const size = parseInt(params.get("page_size") || "40", 10);
         const verdict = params.get("verdict");
         let rows = DATA.detections;
         if (verdict) rows = rows.filter((d) => d.cnn_verdict === verdict);
+
+        // Surface the detections that have cached AI first, so the rows a
+        // visitor reaches for are the ones that open something real. Stable:
+        // everything else keeps its original newest-first order, and nothing
+        // is removed -- the full run is still in the feed.
+        rows = [...rows.filter(hasAnyAI), ...rows.filter((d) => !hasAnyAI(d))];
+
         const start = (page - 1) * size;
         return json({
             items: rows.slice(start, start + size),
@@ -261,6 +290,70 @@
                 emit("new_log", entry);
             }, 3500);
         }
+    });
+
+    /* ---------- no dead-end actions ----------
+     * console.js offers triage and report on every suspicious row that has an
+     * id, which is correct against a live backend that can generate both on
+     * demand. This demo can only serve what was generated ahead of time, so a
+     * button with nothing behind it is removed rather than left to open an
+     * empty modal. Done in the DOM, here, because console.js is copied
+     * verbatim from the shipped console and must not be forked.
+     *
+     * Fails closed: a row that cannot be matched back to a detection loses
+     * both buttons.
+     */
+    function gateRowActions() {
+        const feed = document.getElementById("feed");
+        if (!feed || !DATA) return;
+
+        const index = new Map();
+        for (const d of DATA.detections) {
+            if (d.cnn_verdict !== "suspicious") continue;
+            index.set(detectionKey(d),
+                      { triage: hasTriage(d.id), report: hasReport(d.id) });
+        }
+
+        for (const row of feed.querySelectorAll(".feed-row")) {
+            const triageBtn = [...row.querySelectorAll(".btn-triage")]
+                .find((b) => b.textContent === "triage");
+            const reportBtn = row.querySelector(".btn-report");
+            if (!triageBtn && !reportBtn) continue;      // replayed row, no actions
+            if (row.dataset.demoGated === "1") continue; // already handled
+
+            const ip = row.querySelector(".feed-ip");
+            const time = row.querySelector(".feed-time");
+            const conf = row.querySelector(".feed-conf");
+            const entry = ip && time && conf
+                ? index.get(rowKey(ip.textContent, time.textContent, conf.textContent))
+                : null;
+
+            if (!entry || !entry.triage) if (triageBtn) triageBtn.remove();
+            if (!entry || !entry.report) if (reportBtn) reportBtn.remove();
+            row.dataset.demoGated = "1";
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        READY.then(() => {
+            const feed = document.getElementById("feed");
+            if (!feed) return;
+            gateRowActions();
+            new MutationObserver(gateRowActions).observe(feed, { childList: true });
+
+            /* The replay prepends a row every couple of seconds and console.js
+               trims the feed to one page, so after ~40 rows every detection
+               loaded from the API would have scrolled out and nothing would be
+               clickable. Re-pull page 1 periodically to keep real, actionable
+               detections in reach. Only when the visitor is on page 1, so
+               paging and filtering are never yanked out from under them. */
+            setInterval(() => {
+                if (typeof FEED !== "undefined" && FEED.page === 1
+                        && typeof refreshFeed === "function") {
+                    refreshFeed();
+                }
+            }, 45000);
+        });
     });
 
     /* ---------- honesty: never say "sensor live" ----------

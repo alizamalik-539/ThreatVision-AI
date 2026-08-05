@@ -175,10 +175,18 @@ def _call(client: Client, path: str, payload=None, label: str = "") -> dict | No
     return None
 
 
-def generate(client: Client, ids: list[int]) -> int:
-    """Warm the app's own triage/report caches for `ids`. Returns the failures."""
+def generate(client: Client, ids: list[int], kinds: tuple[str, ...] = ("triage", "report")) -> int:
+    """Warm the app's own triage/report caches for `ids`. Returns the failures.
+
+    `kinds` exists because the two cost wildly different amounts of quota: a
+    report is one completion, while a triage is a bounded tool loop (up to five
+    tool calls, then a forced synthesis). When the provider is rationing, doing
+    the cheap pass first gets far more of the demo working per token spent.
+    """
     failed = 0
-    for kind, path in (("triage", "/triage/{}"), ("report", "/report/{}")):
+    paths = {"triage": "/triage/{}", "report": "/report/{}"}
+    for kind in kinds:
+        path = paths[kind]
         for i in ids:
             if _call(client, path.format(i), label=f"{kind} {i}") is None:
                 failed += 1
@@ -243,6 +251,11 @@ def main() -> int:
     ap.add_argument("--out", default=DEFAULT_OUT,
                     help="where to freeze the chat replies (default: %(default)s)")
     ap.add_argument("--skip-chat", action="store_true")
+    ap.add_argument("--only", choices=["triage", "report"],
+                    help="generate only this kind. Reports are one completion "
+                         "each; triage is a tool loop and costs several times "
+                         "more, so '--only report' buys the most coverage when "
+                         "the provider is rate-limiting.")
     ap.add_argument("--metrics-samples", type=int, default=30,
                     help="host-health samples to record (default: %(default)s)")
     args = ap.parse_args()
@@ -257,9 +270,10 @@ def main() -> int:
         record_metrics(client, args.metrics_samples)
 
     ids = suspicious_ids(client, args.ids)
-    print(f"\npre-generating triage + report for {len(ids)} detections "
+    kinds = (args.only,) if args.only else ("triage", "report")
+    print(f"\npre-generating {' + '.join(kinds)} for {len(ids)} detections "
           f"(this bills Groq and takes a while)")
-    failed = generate(client, ids)
+    failed = generate(client, ids, kinds)
     if failed:
         print(f"  ({failed} call(s) did not land -- re-run to fill the gaps; "
               f"already-cached work is not re-billed)")

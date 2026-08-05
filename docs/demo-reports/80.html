@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<!-- Print-optimized incident report view (Feature 5). Self-contained: inline
+     CSS, no CDN, no scripts beyond the print button — the PDF path is the
+     browser's own Print -> Save as PDF, so the container needs no PDF library.
+     All report values render through Jinja autoescaping: the narrative is LLM
+     output and must never reach the page as raw HTML. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident report: detection #80 -- Network Service Discovery from 49.160.78.38</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font: 14px/1.55 Georgia, "Times New Roman", serif;
+    color: #1a2233; background: #f3f4f7; margin: 0;
+  }
+  .sheet {
+    max-width: 820px; margin: 24px auto; padding: 48px 56px;
+    background: #fff; border: 1px solid #d8dce4;
+  }
+  .toolbar { max-width: 820px; margin: 16px auto 0; display: flex; gap: 8px; }
+  .toolbar a, .toolbar button {
+    font: 13px system-ui, sans-serif; padding: 6px 14px; cursor: pointer;
+    border: 1px solid #33415c; background: #33415c; color: #fff;
+    text-decoration: none; border-radius: 3px;
+  }
+  .toolbar .secondary { background: #fff; color: #33415c; }
+  h1 { font-size: 21px; margin: 0 0 6px; }
+  h2 {
+    font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+    color: #47536b; border-bottom: 1px solid #d8dce4;
+    padding-bottom: 4px; margin: 26px 0 10px;
+  }
+  .advisory {
+    font: 12px system-ui, sans-serif; color: #7a4a00; background: #fdf3e0;
+    border: 1px solid #e8cf9e; padding: 8px 12px; margin: 14px 0;
+  }
+  .meta { font: 12px system-ui, sans-serif; color: #5b6478; }
+  .sev {
+    display: inline-block; font: bold 11px system-ui, sans-serif;
+    letter-spacing: .06em; text-transform: uppercase; padding: 2px 10px;
+    border-radius: 3px; color: #fff; background: #5b6478; vertical-align: 2px;
+  }
+  .sev-low { background: #2e7d32; }  .sev-medium { background: #b58900; }
+  .sev-high { background: #d2622a; } .sev-critical { background: #b02a2a; }
+  table {
+    border-collapse: collapse; width: 100%;
+    font: 12.5px system-ui, sans-serif; margin: 8px 0;
+  }
+  th, td { border: 1px solid #d8dce4; padding: 5px 9px; text-align: left; }
+  th { background: #eef0f4; font-weight: 600; }
+  td.focal { font-weight: 600; }
+  ol, ul { margin: 6px 0; padding-left: 22px; }
+  .gaps { color: #7a4a00; }
+  .footer {
+    margin-top: 30px; padding-top: 10px; border-top: 1px solid #d8dce4;
+    font: 11px system-ui, sans-serif; color: #7d8496;
+  }
+  @media print {
+    body { background: #fff; }
+    .sheet { border: 0; margin: 0; padding: 0; max-width: none; }
+    .toolbar { display: none; }
+    h2 { break-after: avoid; }
+    table, .advisory { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button onclick="window.print()">Print / Save as PDF</button>
+  <a class="secondary" href="80.md">Download Markdown</a>
+</div>
+<div class="sheet">
+  <h1>Incident report: detection #80 -- Network Service Discovery from 49.160.78.38</h1>
+  <div class="meta">
+    <span class="sev sev-low">low</span>
+    &nbsp;generated 2026-08-05 16:09:24Z · model llama-3.3-70b-versatile
+  </div>
+  <div class="advisory">AI-generated incident report (advisory) — the narrative below was
+    synthesized by an LLM from aggregated SecOps-AI data; the factual tables
+    are built directly from database rows. Advisory, for a human operator.</div>
+
+  <h2>Executive summary</h2>
+  <p>A suspicious detection was identified from source IP 49.160.78.38 to destination IP 93.184.216.34 on port 80, attributed to the Network Service Discovery technique (T1046). The detection confidence is 0.9734. The scale of the incident is limited to a single flow.</p>
+
+  <h2>Narrative</h2>
+  <p>On August 5, 2026, at 14:10:42, a suspicious flow was detected from 49.160.78.38 to 93.184.216.34 on port 80, which was attributed to the Network Service Discovery technique (T1046), a tactic used for Discovery. The flow was brief, lasting 4.1961669921875e-05 seconds, with 1 packet sent forward and 1 packet sent backward, totaling 6 bytes. The reputation of the source IP is unknown due to the lack of an abuse confidence score from the reputation source &#39;blocklist.de&#39;, which only provides report counts. No prior suspicious detections from this source IP have been recorded beyond this incident. Additionally, no triage has been run on this detection as it is operator-triggered.</p>
+
+  <h2>Detection</h2>
+  <table>
+    <tr><th>Detection id</th><td>#80</td>
+        <th>Verdict</th><td>suspicious
+            (0.9734)</td></tr>
+    <tr><th>Source</th><td>49.160.78.38</td>
+        <th>Destination</th><td>93.184.216.34:80</td></tr>
+    <tr><th>Protocol</th><td>6</td>
+        <th>Country</th><td>South Korea, Unknown, Unknown</td></tr>
+    <tr><th>Duration (s)</th><td>4.1961669921875e-05</td>
+        <th>Timestamp</th><td>2026-08-05 14:10:42</td></tr>
+    <tr><th>Packets fwd/bwd</th><td>1 / 1</td>
+        <th>Bytes fwd/bwd</th><td>0 / 6</td></tr>
+  </table>
+
+  <h2>MITRE ATT&amp;CK mapping</h2>
+  <ul>
+    <li><strong>Technique:</strong>
+      T1046
+      Network Service Discovery</li>
+    <li><strong>Tactic:</strong> Discovery</li>
+    <li><strong>Attack family (Stage-2 attributor):</strong>
+      port-scan</li>
+  </ul>
+
+  <h2>Indicators (IOCs)</h2>
+  <table>
+    <tr><th>Type</th><th>Value</th><th>Role</th></tr>
+    
+    <tr><td>ipv4</td>
+        <td>49.160.78.38</td>
+        <td>source of the flagged flow</td></tr>
+    
+    <tr><td>ipv4</td>
+        <td>93.184.216.34</td>
+        <td>target of the flagged flow</td></tr>
+    
+    <tr><td>dst_ports</td>
+        <td>80</td>
+        <td>destination ports touched in suspicious flows from the source</td></tr>
+    
+    <tr><td>port_spread</td>
+        <td>1</td>
+        <td>distinct destination ports across all recorded flows involving the source</td></tr>
+    
+  </table>
+
+  <h2>Timeline</h2>
+  <table>
+    <tr><th>Time (UTC)</th><th>Detection</th><th>Event</th></tr>
+    
+    <tr><td>2026-08-05 14:10:42</td>
+        <td class="focal">#80 (this report)</td>
+        <td>suspicious flow to 93.184.216.34:80 attributed T1046 Network Service Discovery</td></tr>
+    
+  </table>
+
+  <h2>Source IP activity</h2>
+  <ul>
+    <li>Recorded flows involving the source:
+        1
+        (1 suspicious)</li>
+    <li>Distinct destination ports touched:
+        1</li>
+    <li>Total suspicious detections from the source:
+        1</li>
+  </ul>
+
+  <h2>Third-party reputation</h2>
+  
+  <ul>
+    <li>Source: blocklist.de</li>
+    <li>Abuse confidence score:
+        — (source provides report counts only)</li>
+    <li>Reports: 0</li>
+  </ul>
+  
+
+  <h2>Prior AI triage</h2>
+  
+  <p>No triage has been run on this detection.</p>
+  
+
+  <h2>Recommended actions (advisory)</h2>
+  <ol>
+    <li>Block or rate-limit the scanning source IP 49.160.78.38 at the perimeter firewall.</li><li>Review which of the probed ports expose listening services, and close or filter any that are not required, specifically focusing on port 80.</li><li>Search recent logs for successful connections from the same source IP 49.160.78.38 after the scan window.</li>
+    
+  </ol>
+
+  <h2>Source detections cited</h2>
+  <p>#80
+     </p>
+
+  <h2>Known data gaps</h2>
+  <ul class="gaps">
+    <li>no triage has been run on this detection (agentic triage is operator-triggered)</li><li>reputation source &#39;blocklist.de&#39; provides report counts, not a 0-100 abuse confidence score</li><li>no prior suspicious detections from this source IP beyond this one</li>
+    
+  </ul>
+
+  <div class="footer">AI-generated incident report (advisory) — SecOps-AI incident report for
+    detection #80 · 2026-08-05 16:09:24Z</div>
+</div>
+
+</body>
+</html>

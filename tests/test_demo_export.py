@@ -233,6 +233,39 @@ def test_every_promised_report_has_a_rendered_page(data):
         assert os.path.isfile(page), f"report {i} promised but {page} missing"
 
 
+def test_every_offered_action_has_content_behind_it(data):
+    """The demo removes the triage/report button where nothing was cached, so
+    the data must be able to answer every action it still offers: each id the
+    shim would keep a button for must resolve to real content."""
+    triage_ids = {int(i) for i in data["triage"]}
+    report_ids = {int(i) for i in data["reports"]}
+    det_ids = {d["id"] for d in data["detections"]}
+
+    assert triage_ids <= det_ids, "cached triage for a detection not in the feed"
+    assert report_ids <= det_ids, "cached report for a detection not in the feed"
+    assert triage_ids or report_ids, "no actionable detections at all"
+    for i in report_ids:
+        assert os.path.isfile(os.path.join(DOCS, "demo-reports", f"{i}.html"))
+
+    cov = data["meta"]["ai_coverage"]
+    assert cov["with_cached_triage"] == len(triage_ids)
+    assert cov["with_cached_report"] == len(report_ids)
+
+
+def test_shim_gates_actions_and_leaves_the_console_alone(data):
+    """The gating has to live in the shim: console.js is byte-compared against
+    the shipped console, so the demo cannot fix this by editing it."""
+    with open(os.path.join(DEMO_ASSETS, "demo-shim.js"), encoding="utf-8") as fh:
+        shim = fh.read()
+    assert "gateRowActions" in shim, "the dead-end gate is missing from the shim"
+    assert "btn-report" in shim and "btn-triage" in shim
+
+    with open(os.path.join(DEMO_ASSETS, "console.js"), encoding="utf-8") as fh:
+        console_js = fh.read()
+    assert "gateRowActions" not in console_js, \
+        "gating leaked into the copied console -- it must stay verbatim"
+
+
 def test_frozen_chat_answers_are_grounded(data):
     assert data["chat"], "no frozen chat answers"
     det_ids = {d["id"] for d in data["detections"]}

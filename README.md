@@ -184,6 +184,17 @@ questions that were recorded (it offers them as chips and says so plainly for
 anything else), and `packets_captured` is the packet total summed from the
 replayed flows because a pcap replay never touches a NIC counter.
 
+**Partial AI coverage, handled by omission.** Generating triage and reports
+costs provider quota, so only some detections carry cached output —
+`meta.ai_coverage` in `demo-data.json` states exactly how many. Rather than let
+a visitor click into an empty modal, the demo **removes** the triage or report
+button on detections that have none: every action still on screen opens real
+content, and the detections without one remain in the feed with their full
+data, just without an action that goes nowhere. Detections that do have cached
+output are ordered to the front of the feed. All of this lives in
+`scripts/demo_shim.js` and the export — the shipped console is untouched, which
+the byte-comparison test enforces.
+
 **Privacy.** The demo publishes a database, so the export refuses to run on
 anything but a freshly seeded container. `scripts/export_demo_data.py` aborts
 unless every address in the export appears in `samples/*.pcap`, none are

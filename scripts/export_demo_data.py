@@ -370,8 +370,11 @@ def build_payload(conn: sqlite3.Connection, app: App, chat: list[dict]) -> dict:
                     1 for d in detections if d["cnn_verdict"] == "suspicious"),
                 "with_cached_triage": len(triage),
                 "with_cached_report": len(reports),
-                "note": "Detections outside these sets say so when clicked; "
-                        "nothing is generated in the browser to fill the gap.",
+                "note": "Only these detections offer the matching action in the "
+                        "demo -- the button is removed where there is no cached "
+                        "content, so nothing opens empty. Every other detection "
+                        "is still in the feed with its full data. Nothing is "
+                        "generated in the browser.",
             },
         },
         "stats": stats,
