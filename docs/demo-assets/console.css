@@ -89,6 +89,11 @@ button { font: inherit; cursor: pointer; }
 
 .logout-btn:hover { color: var(--ink1, #dbe4f3); border-color: var(--ink3, #6b7f9e); }
 
+/* The same pill used as a link (the change-password entry point). Anchors bring
+   an underline and baseline alignment a <button> does not, so both are reset
+   here rather than duplicating the pill's styling. */
+a.logout-btn { text-decoration: none; display: inline-flex; align-items: center; }
+
 .livedot { position: relative; width: 10px; height: 10px; }
 
 .livedot-core {

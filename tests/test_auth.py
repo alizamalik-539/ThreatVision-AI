@@ -119,6 +119,175 @@ def test_login_failures_trip_the_throttle(client):
     assert login(client, **TEST_USER).status_code == 429
 
 
+# --- change password ------------------------------------------------------------
+
+NEW_PASSWORD = "a-brand-new-password-9"
+
+
+def change_password(client, current, new, confirm=None, token=None):
+    """POST the change-password form the way the browser does."""
+    if token is None:
+        token = csrf_token_from(client, "/change-password")
+    return client.post("/change-password", data={
+        "current_password": current, "new_password": new,
+        "confirm_password": new if confirm is None else confirm,
+        "csrf_token": token})
+
+
+def test_change_password_requires_login(client):
+    """The route is an HTML page, so an anonymous browser is sent to /login
+    rather than handed a JSON 401 -- and the POST is closed too, not just GET."""
+    resp = client.get("/change-password")
+    assert resp.status_code == 302
+    assert "/login" in resp.headers["Location"]
+
+    posted = client.post("/change-password", data={
+        "current_password": TEST_USER["password"], "new_password": NEW_PASSWORD,
+        "confirm_password": NEW_PASSWORD, "csrf_token": "irrelevant"})
+    assert posted.status_code == 302
+    assert "/login" in posted.headers["Location"]
+
+
+def test_change_password_requires_csrf_token(logged_in, migrated_db):
+    resp = logged_in.post("/change-password", data={
+        "current_password": TEST_USER["password"], "new_password": NEW_PASSWORD,
+        "confirm_password": NEW_PASSWORD, "csrf_token": "forged"})
+    assert resp.status_code == 400
+
+    # ...and the forged request changed nothing: the old password still works.
+    row = connect(migrated_db).execute(
+        "SELECT password_hash FROM users WHERE username = ?",
+        (TEST_USER["username"],)).fetchone()
+    assert check_password_hash(row["password_hash"], TEST_USER["password"])
+
+
+def test_change_password_rejects_wrong_current_password(logged_in, migrated_db):
+    resp = change_password(logged_in, "not-the-current-password", NEW_PASSWORD)
+    assert resp.status_code == 403
+
+    # The stored hash is untouched: old password still valid, new one never set.
+    row = connect(migrated_db).execute(
+        "SELECT password_hash FROM users WHERE username = ?",
+        (TEST_USER["username"],)).fetchone()
+    assert check_password_hash(row["password_hash"], TEST_USER["password"])
+    assert not check_password_hash(row["password_hash"], NEW_PASSWORD)
+
+
+def test_change_password_rehashes_and_swaps_which_password_works(logged_in,
+                                                                 migrated_db):
+    """The core of the feature: after a successful change the NEW password
+    authenticates and the OLD one does not -- verified through /login, not just
+    against the column."""
+    before = connect(migrated_db).execute(
+        "SELECT password_hash FROM users WHERE username = ?",
+        (TEST_USER["username"],)).fetchone()["password_hash"]
+
+    resp = change_password(logged_in, TEST_USER["password"], NEW_PASSWORD)
+    assert resp.status_code == 302
+
+    after = connect(migrated_db).execute(
+        "SELECT password_hash FROM users WHERE username = ?",
+        (TEST_USER["username"],)).fetchone()["password_hash"]
+
+    # Re-hashed with the same werkzeug helper: salted, and never the plaintext.
+    assert after != before
+    assert after != NEW_PASSWORD
+    assert "$" in after
+    assert check_password_hash(after, NEW_PASSWORD)
+    assert not check_password_hash(after, TEST_USER["password"])
+
+    # The real proof: log in fresh with each password.
+    logged_in.post("/logout", data={
+        "csrf_token": csrf_token_from(logged_in, "/console")})
+    auth.reset_login_limiter()
+    assert login(logged_in, TEST_USER["username"], NEW_PASSWORD).status_code == 302
+    logged_in.post("/logout", data={
+        "csrf_token": csrf_token_from(logged_in, "/console")})
+    auth.reset_login_limiter()
+    assert login(logged_in, TEST_USER["username"],
+                 TEST_USER["password"]).status_code == 401
+
+
+def test_change_password_keeps_the_operator_signed_in(logged_in):
+    """The session is re-issued, not dropped: same user, still authenticated,
+    so a password change does not bounce the operator out of the console."""
+    with logged_in.session_transaction() as sess:
+        user_id_before = sess["user_id"]
+
+    assert change_password(logged_in, TEST_USER["password"],
+                           NEW_PASSWORD).status_code == 302
+
+    with logged_in.session_transaction() as sess:
+        assert sess.get("user_id") == user_id_before
+        assert sess.get("username") == TEST_USER["username"]
+    # Still authorised against a real data endpoint, not just the cookie.
+    assert logged_in.get("/detections").status_code == 200
+
+
+def test_change_password_rotates_the_csrf_token(logged_in):
+    """Re-issuing the session drops the old CSRF token, so the token that
+    authorised the change cannot be replayed afterwards."""
+    used = csrf_token_from(logged_in, "/change-password")
+    assert change_password(logged_in, TEST_USER["password"], NEW_PASSWORD,
+                           token=used).status_code == 302
+
+    replay = change_password(logged_in, NEW_PASSWORD, "yet-another-password-7",
+                             token=used)
+    assert replay.status_code == 400
+
+
+def test_change_password_rejects_mismatched_confirmation(logged_in, migrated_db):
+    resp = change_password(logged_in, TEST_USER["password"], NEW_PASSWORD,
+                           confirm="a-different-password-3")
+    assert resp.status_code == 400
+    row = connect(migrated_db).execute(
+        "SELECT password_hash FROM users WHERE username = ?",
+        (TEST_USER["username"],)).fetchone()
+    assert check_password_hash(row["password_hash"], TEST_USER["password"])
+
+
+def test_change_password_enforces_the_registration_password_rules(logged_in):
+    """Same policy as /register -- a password too weak to register with must
+    not be reachable by changing to it."""
+    weak = "short"
+    assert register(logged_in, "someone-else", weak).status_code == 400
+    assert change_password(logged_in, TEST_USER["password"], weak).status_code == 400
+
+
+def test_change_password_rejects_reusing_the_current_password(logged_in):
+    resp = change_password(logged_in, TEST_USER["password"], TEST_USER["password"])
+    assert resp.status_code == 400
+
+
+def test_change_password_only_touches_the_session_user(logged_in, migrated_db):
+    """The row updated comes from the SESSION, never from the form, so a forged
+    username field cannot retarget the change at another account."""
+    register(logged_in, "victim", "victim-password-1")
+    victim_before = connect(migrated_db).execute(
+        "SELECT password_hash FROM users WHERE username='victim'").fetchone()
+
+    resp = logged_in.post("/change-password", data={
+        "username": "victim", "user_id": 999,
+        "current_password": TEST_USER["password"], "new_password": NEW_PASSWORD,
+        "confirm_password": NEW_PASSWORD,
+        "csrf_token": csrf_token_from(logged_in, "/change-password")})
+    assert resp.status_code == 302
+
+    victim_after = connect(migrated_db).execute(
+        "SELECT password_hash FROM users WHERE username='victim'").fetchone()
+    assert victim_after["password_hash"] == victim_before["password_hash"]
+    assert check_password_hash(victim_after["password_hash"], "victim-password-1")
+
+
+def test_change_password_page_is_self_contained(logged_in):
+    """Same offline rule as the other auth pages: no CDN scripts or styles."""
+    import re
+    html = logged_in.get("/change-password").get_data(as_text=True)
+    refs = re.findall(r'(?:src|href)="([^"]+)"', html)
+    external = [r for r in refs if r.startswith(("http://", "https://", "//"))]
+    assert external == [], f"/change-password references external hosts: {external}"
+
+
 # --- the gate ------------------------------------------------------------------
 
 def test_console_redirects_anonymous_browser_to_login(client):

@@ -29,6 +29,8 @@
         </span>
         <span class="live-label" id="live-label">connecting</span>
         <span class="chip chip-user" title="Signed-in operator">{{ username }}</span>
+        <a href="{{ url_for('auth.change_password') }}" class="logout-btn"
+           title="Change your password">password</a>
         <form method="POST" action="{{ url_for('auth.logout') }}" class="logout-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="logout-btn" title="End this session">sign out</button>

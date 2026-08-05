@@ -449,9 +449,14 @@ def build_demo_html() -> None:
     html = html.replace("<title>SecOps-AI Console</title>",
                         "<title>SecOps-AI — interactive console demo</title>")
 
-    # Auth chrome: no session, so no operator chip and no sign-out.
+    # Auth chrome: no session, so no operator chip, no change-password link,
+    # and no sign-out. The leftover-Jinja check at the end of this function is
+    # what catches a NEW piece of auth chrome that nobody stripped here.
     html = re.sub(
         r'\s*<span class="chip chip-user"[^>]*>\{\{ username \}\}</span>', "", html)
+    html = re.sub(
+        r'\s*<a href="\{\{ url_for\(\'auth\.change_password\'\) \}\}".*?</a>',
+        "", html, flags=re.S)
     html = re.sub(
         r'\s*<form method="POST" action="\{\{ url_for\(\'auth\.logout\'\) \}\}".*?</form>',
         "", html, flags=re.S)

@@ -48,10 +48,23 @@ PUBLIC_ENDPOINTS = {"auth.login", "auth.register", "static",
 
 # Endpoints that are HTML pages: an anonymous browser is redirected to the
 # login form. Everything not listed is API-shaped and gets a plain 401 JSON.
-PAGE_ENDPOINTS = {"home", "report_view"}
+PAGE_ENDPOINTS = {"home", "report_view", "auth.change_password"}
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 PASSWORD_MIN_LEN = 8
+
+
+def password_rule_error(password: str) -> str | None:
+    """The password policy, in ONE place. Returns an error message, or None if
+    the password is acceptable.
+
+    Registration and the change-password form both call this, so the rules
+    cannot drift apart -- a password the policy would reject at registration
+    must not become reachable by changing to it later.
+    """
+    if len(password) < PASSWORD_MIN_LEN:
+        return f"Password must be at least {PASSWORD_MIN_LEN} characters."
+    return None
 
 
 # --- login brute-force throttle ----------------------------------------------
@@ -148,8 +161,9 @@ def register():
     if not USERNAME_RE.match(username):
         flash("Username must be 3-32 characters: letters, digits, . _ -", "error")
         return render_template("register.html"), 400
-    if len(password) < PASSWORD_MIN_LEN:
-        flash(f"Password must be at least {PASSWORD_MIN_LEN} characters.", "error")
+    rule_error = password_rule_error(password)
+    if rule_error:
+        flash(rule_error, "error")
         return render_template("register.html"), 400
 
     try:
@@ -199,6 +213,88 @@ def login():
     session["user_id"] = row["id"]
     session["username"] = row["username"]
     return redirect(url_for("home"))
+
+
+@bp.route("/change-password", methods=["GET", "POST"])
+def change_password():
+    """Change the signed-in user's own password.
+
+    Behind the default-deny gate (and listed in PAGE_ENDPOINTS, so an anonymous
+    browser lands on the login form rather than a JSON 401). It only ever
+    touches the row named by the SESSION, never a username from the form, so
+    this route cannot be pointed at another account.
+
+    Knowing the session is not enough: the CURRENT password is re-verified
+    before anything is written. That is what keeps a borrowed session (an
+    unlocked laptop, a stolen cookie) from being upgraded into permanent
+    account takeover.
+
+    SESSION HANDLING -- deliberate: the session is re-issued, not merely kept.
+    session.clear() drops the old CSRF token and any other session state, then
+    user_id/username are set again from the row we just verified. The operator
+    stays signed in (no bounce to the login form), but the token they submitted
+    with cannot be replayed. Same session-fixation hygiene login() applies on
+    privilege change; a password change is exactly that kind of moment.
+
+    NOT throttled, unlike /login: reaching this route already requires a valid
+    session, so there is no anonymous guessing to blunt. An attacker who can
+    POST here has the session already, and the current-password check is the
+    barrier that matters.
+    """
+    if request.method == "GET":
+        return render_template("change_password.html")
+    if not _csrf_ok():
+        return "CSRF validation failed", 400
+
+    current = request.form.get("current_password") or ""
+    new = request.form.get("new_password") or ""
+    confirm = request.form.get("confirm_password") or ""
+
+    with _get_db() as conn:
+        row = conn.execute(
+            "SELECT id, username, password_hash FROM users WHERE id = ?",
+            (session.get("user_id"),)).fetchone()
+    if row is None:
+        # Session names a user that no longer exists (deleted mid-session).
+        session.clear()
+        flash("Your account is no longer available. Sign in again.", "error")
+        return redirect(url_for("auth.login"))
+
+    # Current password first: no detail about the new one leaks to someone who
+    # cannot prove they know the old one. 403 rather than 401 on purpose -- the
+    # SESSION is perfectly valid, it is this action that is refused, and a 401
+    # here would suggest the operator had been signed out when they had not.
+    if not check_password_hash(row["password_hash"], current):
+        flash("Current password is incorrect.", "error")
+        return render_template("change_password.html"), 403
+
+    if new != confirm:
+        flash("New password and confirmation do not match.", "error")
+        return render_template("change_password.html"), 400
+
+    rule_error = password_rule_error(new)
+    if rule_error:
+        flash(rule_error, "error")
+        return render_template("change_password.html"), 400
+
+    # Compared against the password just verified, not against the hash: a new
+    # password equal to the old one would otherwise "succeed" while changing
+    # nothing, which reads as a security action that did not happen.
+    if new == current:
+        flash("New password must be different from the current one.", "error")
+        return render_template("change_password.html"), 400
+
+    # Same helper as registration: salted per user, plaintext never stored.
+    with _get_db() as conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                     (generate_password_hash(new), row["id"]))
+        conn.commit()
+
+    session.clear()
+    session["user_id"] = row["id"]
+    session["username"] = row["username"]
+    flash("Password updated.", "success")
+    return redirect(url_for("auth.change_password"))
 
 
 @bp.route("/logout", methods=["POST"])
