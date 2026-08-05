@@ -1,13 +1,8 @@
-
-![SecOps-AI console: stat strip, threat map, live detection feed with ATT&CK badges, and traffic charts](docs/screenshots/console-overview.jpg)
-*The console on a fresh `docker compose up`: the demo seed replays benign public-IP traffic (map spread) plus the in-scope attack capture, so the feed shows suspicious flows with ATT&CK technique badges and working triage/report actions — all real data through the live pipeline.*
-
 # SecOps-AI — Real-Time Network Flow Threat Detection & AI Triage
 
-**Live: [project page](https://zaidzyy.github.io/SecOps-AI/) ·
-[interactive demo](https://zaidzyy.github.io/SecOps-AI/demo.html)** — the
-metrics, the pipeline, and a console you can click through without cloning
-anything.
+**Live: [zaidzyy.github.io/SecOps-AI](https://zaidzyy.github.io/SecOps-AI/) ·
+
+![SecOps-AI project page: the hero and the headline metrics strip](docs/screenshots/landing-page.jpg)
 
 SecOps-AI is a real-time **network flow** threat-detection console. It captures
 live traffic — or replays a pcap through the identical path — aggregates packets
@@ -46,6 +41,10 @@ at a temp file and supplies its own signing key, so it never touches your real
 database.)
 
 ---
+
+![SecOps-AI console: stat strip, threat map, live detection feed with ATT&CK badges, and traffic charts](docs/screenshots/console-overview.jpg)
+*The console on a fresh `docker compose up`: the demo seed replays benign public-IP traffic (map spread) plus the in-scope attack capture, so the feed shows suspicious flows with ATT&CK technique badges and working triage/report actions — all real data through the live pipeline.*
+
 
 ## 🚀 System Architecture & Core Capabilities
 
