@@ -30,6 +30,45 @@ held-out metrics.
 
 The architecture is split into a high-concurrency data ingestion engine, an embedded deep learning classification layer, and an accelerated AI orchestration tier:
 
+```mermaid
+flowchart TD
+    CAP(["Live NIC sniff · pcap replay<br/>parse → flow key only"])
+
+    subgraph ingest ["Ingestion — sharded, one writer"]
+        Q["Bounded capture queue<br/>shard = hash(flow_key) % N<br/>full → drop + count"]
+        W["N enrichment workers<br/>one per shard<br/>geo + reputation (TTL)<br/>AbuseIPDB · blocklist.de"]
+        FT["flow_tracker<br/>bidirectional aggregation<br/>6 features per flow"]
+        Q --> W --> FT
+    end
+
+    subgraph detect ["Detection — two stage"]
+        S1{"Stage 1 · GBT gate<br/>α = 0.5, thr 0.95"}
+        S2["Stage 2 · attributor<br/>suspicious only<br/>family → ATT&amp;CK lookup"]
+        S1 -- suspicious --> S2
+    end
+
+    V["Classified flow<br/>verdict · confidence<br/>geo/reputation · ATT&amp;CK"]
+    DBW["Single batched DB writer<br/>WAL"]
+    DB[("system_metrics.db<br/>telemetry · detections")]
+    AL["Throttled webhook alerts<br/>critical only"]
+    AI["AI layer, Groq, on demand<br/>bounded triage agent<br/>BM25 RAG chat · reports"]
+    UI["SOC console<br/>feed · map · counters"]
+
+    CAP --> Q
+    FT --> S1
+    S1 -- normal --> V
+    S2 --> V
+    V --> DBW --> DB
+    V --> AL
+    V -- WebSocket --> UI
+    DB --> AI --> UI
+```
+
+The non-obvious part is the split inside **Detection**: Stage 1 is a binary gate that only
+answers normal/suspicious at its FPR-tuned threshold, and only the flows it flags reach
+Stage 2, which names the attack family and maps it to an ATT&CK technique — the attributor
+never overrides the gate's verdict.
+
 * **Flow-based ML threat detection:** Sniffed packets are aggregated into bidirectional flows (`flow_tracker.py`) and scored by a classifier we trained ourselves on CIC-IDS-2017 flow features (`cnn_engine.py`). See **Threat Detection Engine** below for the model, its held-out metrics, and why the borrowed `SecIDS-CNN.h5` is not used for inference.
 * **Sharded ingestion pipeline:** A Flask-SocketIO server with a flow-key-sharded capture→enrichment→single-writer pipeline (`pipeline.py`), optimized for real-time bi-directional telemetry streaming over WebSocket, TTL-cached geo/reputation enrichment, and concurrent system-metric tracking (CPU, RAM, disk).
 * **Groq-accelerated AI layer:** Three grounded LLM features on the Groq API — bounded agentic **triage**, retrieval-grounded operator **chat** (BM25 over incident history), and one-click **incident reports** — each built only from real aggregated data, with citations filtered in code and an advisory label. Groq absent/unreachable degrades to a clean error, never a crash.
