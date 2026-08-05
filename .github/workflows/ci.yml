@@ -1,7 +1,7 @@
 # SecOps-AI CI (Phase 5).
 #
 # Three jobs, three failure classes:
-#   tests  -- the full pytest suite (210 tests), on the repo's Python (3.13,
+#   tests  -- the full pytest suite (224 tests), on the repo's Python (3.13,
 #             matching the Dockerfile base and the pickle-serialization env).
 #             Training deps are installed too: the suite includes the Conv1D
 #             baseline and the feature-alignment tests, which need
@@ -16,6 +16,9 @@
 #             lists runtime modules explicitly, and Features 1-3 shipped
 #             without adding theirs to the COPY line -- an image that built
 #             fine and crashed at boot. Import + boot is the drift catcher.
+#             It also checks "/" serves the landing page anonymously: docs/
+#             is .dockerignore'd except the two paths the image needs, so a
+#             stale ignore rule would ship a 500 as the front door.
 name: CI
 
 on:
@@ -69,19 +72,30 @@ jobs:
           -e SECOPS_DB=/tmp/ci-import.db
           secops-ai:ci
           -c "import app_groq; print('import OK')"
-      - name: Boot smoke (container serves /login)
+      - name: Boot smoke (container serves /login and the public landing page)
         run: |
           docker run -d --name secops-ci -p 5000:5000 \
             -e SECOPS_SECRET_KEY=ci-smoke-only \
             -e SECOPS_SEED_DEMO=0 \
             secops-ai:ci
+          up=0
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:5000/login >/dev/null 2>&1; then
-              echo "login page answering"; exit 0
+              echo "login page answering"; up=1; break
             fi
             sleep 2
           done
-          echo "container never served /login"; docker logs secops-ci; exit 1
+          if [ "$up" != 1 ]; then
+            echo "container never served /login"; docker logs secops-ci; exit 1
+          fi
+          # "/" must answer 200 to an anonymous client and carry the landing
+          # page's assets -- both come from docs/, which .dockerignore excludes
+          # by default. A wrong ignore rule fails here, not in front of a user.
+          curl -fsS http://127.0.0.1:5000/ | grep -q 'data-console-cta' \
+            || { echo "/ did not serve the landing page"; docker logs secops-ci; exit 1; }
+          curl -fsS -o /dev/null http://127.0.0.1:5000/landing-assets/globe.mp4 \
+            || { echo "landing assets are not being served"; exit 1; }
+          echo "landing page + assets serving anonymously"
       - name: Container logs (always)
         if: always()
         run: docker logs secops-ci || true

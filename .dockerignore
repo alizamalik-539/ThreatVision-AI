@@ -18,8 +18,15 @@ system_metrics.db*
 SecIDS-CNN.h5
 train_flow_model.py
 scripts/
-docs/
 tests/
+
+# docs/ is README + GitHub Pages material and stays out of the image, EXCEPT
+# the landing page the app serves at "/" and the clips it embeds. Same pattern
+# as the demo pcaps below: exclude the tree, name the runtime files back in.
+# docs/screenshots/ (README-only, several MB) stays excluded.
+docs/
+!docs/index.html
+!docs/assets/
 
 # Captures. The two demo seed pcaps are NOT ignored -- the entrypoint replays
 # BOTH to populate the first-boot demo (demo-public-ips.pcap, 22 KB, benign +

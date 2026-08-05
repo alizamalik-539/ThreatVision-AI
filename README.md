@@ -4,6 +4,11 @@
 
 # SecOps-AI: Real-Time AI-Driven SIEM Threat Operator
 
+**[Project page → zaidzyy.github.io/SecOps-AI](https://zaidzyy.github.io/SecOps-AI/)** — the
+metrics, the pipeline, and the scope caveats, without cloning anything. The same
+page is the app's public front door: running the console serves it at `/`, with
+the operator console itself at `/console` behind the login gate.
+
 SecOps-AI is a real-time **network flow** threat-detection console. It captures
 live traffic — or replays a pcap through the identical path — aggregates packets
 into bidirectional flows, and scores each flow with a **gradient-boosted
@@ -50,8 +55,8 @@ The page is **self-contained by test, not by promise**: no CDN framework, no
 external tile server. Chart.js and the Socket.IO client are vendored under
 `static/`, and the map is bundled GeoJSON rendered to SVG through an
 equirectangular projection — a fresh clone renders the full console offline.
-`tests/test_api.py` pins that every `src`/`href` served by `/` is local. More
-captures in `docs/screenshots/`.
+`tests/test_api.py` pins that every `src`/`href` served by `/console` is local.
+More captures in `docs/screenshots/`.
 
 ### Operator chat — RAG with BM25 retrieval over incident history
 
@@ -498,9 +503,11 @@ coverage, not a detection claim.
    http://127.0.0.1:5000
    ```
 
-   You'll land on the sign-in page — register an operator account first
-   (`/register`), then log in. Every console page, data endpoint, and the live
-   WebSocket stream requires a logged-in session.
+   `/` is the public landing page (no login). The console lives at
+   **`/console`** — register an operator account first (`/register`), then log
+   in. Every console page, data endpoint, and the live WebSocket stream
+   requires a logged-in session; only the landing page and the auth forms
+   answer anonymously.
 
 ## Docker
 
@@ -510,8 +517,9 @@ Run the whole console with one command (requires Docker + Compose):
 docker compose up
 ```
 
-Then open `http://localhost:5000`, **register** an operator account, and log
-in — the dashboard is already populated. On first boot the container replays
+Then open `http://localhost:5000` for the landing page, go to
+**`/console`**, **register** an operator account, and log in — the dashboard is
+already populated. On first boot the container replays
 **two** captures through the real detection pipeline (`SECOPS_SEED_DEMO=1`,
 default on): `samples/demo-public-ips.pcap` for benign traffic across ~14
 countries (the threat map's spread and an honest benign baseline), then

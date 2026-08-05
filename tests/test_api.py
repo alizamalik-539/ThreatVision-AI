@@ -182,7 +182,7 @@ def test_console_page_is_self_contained(client):
     stylesheet it references is served from /static, never a CDN. (The map's
     no-tile-server rule, applied to the whole page.)"""
     import re
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/console").get_data(as_text=True)
     # Every fetched resource (src= / href=) must be local. Raw substring checks
     # would trip on the favicon's data: URI, whose SVG xmlns is an http:// URL
     # that never touches the network.

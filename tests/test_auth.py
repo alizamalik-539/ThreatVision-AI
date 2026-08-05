@@ -4,7 +4,8 @@ What is pinned here:
   - /register stores a salted hash, never the plaintext password
   - /login sets the session; /logout clears it
   - every data endpoint answers 401 anonymous / 200 authenticated, and the
-    dashboard redirects an anonymous browser to /login
+    console redirects an anonymous browser to /login while the landing page at
+    "/" stays public
   - the auth forms reject a missing/wrong CSRF token
   - repeated login failures trip the brute-force throttle (429)
   - an anonymous WebSocket connect is REJECTED -- the live stream must not
@@ -77,7 +78,9 @@ def test_register_rejects_weak_or_malformed_input(client):
 def test_login_sets_session(client):
     register(client, **TEST_USER)
     resp = login(client, **TEST_USER)
-    assert resp.status_code == 302 and resp.headers["Location"] in ("/", "http://localhost/")
+    # Straight to the console -- "/" is the public landing page now.
+    assert resp.status_code == 302 and resp.headers["Location"] in (
+        "/console", "http://localhost/console")
 
     with client.session_transaction() as sess:
         assert sess.get("user_id") is not None
@@ -99,7 +102,7 @@ def test_login_requires_csrf_token(client):
 
 
 def test_logout_clears_session_and_recloses_the_api(logged_in):
-    token = csrf_token_from(logged_in, "/")  # the console's sign-out form
+    token = csrf_token_from(logged_in, "/console")  # the console's sign-out form
     resp = logged_in.post("/logout", data={"csrf_token": token})
     assert resp.status_code == 302
 
@@ -118,10 +121,17 @@ def test_login_failures_trip_the_throttle(client):
 
 # --- the gate ------------------------------------------------------------------
 
-def test_dashboard_redirects_anonymous_browser_to_login(client):
-    resp = client.get("/")
+def test_console_redirects_anonymous_browser_to_login(client):
+    resp = client.get("/console")
     assert resp.status_code == 302
     assert "/login" in resp.headers["Location"]
+
+
+def test_landing_page_is_public(client):
+    """"/" is the marketing page: it must answer anonymously. Gating it would
+    redirect every first-time visitor to a login form (see test_landing.py for
+    what it serves)."""
+    assert client.get("/").status_code == 200
 
 
 @pytest.mark.parametrize("path", PROTECTED_GETS)
@@ -141,7 +151,7 @@ def test_data_endpoints_open_after_login(logged_in):
     for path in ["/detections", "/threat-map", "/stats", "/telemetry",
                  "/logs", "/network-requests", "/pipeline-stats"]:
         assert logged_in.get(path).status_code == 200, path
-    assert logged_in.get("/").status_code == 200
+    assert logged_in.get("/console").status_code == 200
 
 
 def test_live_system_endpoints_open_after_login(logged_in):

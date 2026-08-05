@@ -11,7 +11,8 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-from flask import Flask, jsonify, request, render_template, session
+from flask import (Flask, jsonify, request, render_template, send_from_directory,
+                   session)
 import psutil
 import datetime
 import sqlite3
@@ -46,6 +47,7 @@ import config
 import flow_tracker as ft
 import cnn_engine
 import enrichment
+import landing
 import migrations
 import pipeline
 import rag
@@ -780,7 +782,24 @@ def analyze_metrics(cpu, memory, disk):
 
 
 @app.route('/')
+def landing_page():
+    """The public marketing page -- the only route that answers anonymously
+    with real content. Same file GitHub Pages serves (see landing.py)."""
+    return landing.render()
+
+
+@app.route('/landing-assets/<path:filename>')
+def landing_asset(filename):
+    """docs/assets streamed off disk, so the ~2.5 MB of video the landing page
+    uses is not duplicated into static/."""
+    return send_from_directory(landing.ASSETS_DIR, filename)
+
+
+@app.route('/console')
 def home():
+    """The operator console. Login-gated -- this is what "/" used to be, and
+    the endpoint keeps its name so url_for("home") still lands operators here
+    after sign-in."""
     return render_template('index.html', username=session.get("username"))
 
 # Server-Status

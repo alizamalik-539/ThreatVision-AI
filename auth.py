@@ -1,10 +1,11 @@
 """Authentication for the SecOps-AI console (Phase 4a).
 
-Session-cookie auth against the `users` table: /register and /login are the
-only routes an anonymous client can reach; everything else -- the dashboard,
-every data endpoint, and (in app_groq) the WebSocket -- requires a logged-in
-session. The gate is default-deny by endpoint name rather than a decorator per
-route, so a route added tomorrow is born protected instead of born leaking.
+Session-cookie auth against the `users` table: the public landing page,
+/register and /login are the only routes an anonymous client can reach;
+everything else -- the console, every data endpoint, and (in app_groq) the
+WebSocket -- requires a logged-in session. The gate is default-deny by endpoint
+name rather than a decorator per route, so a route added tomorrow is born
+protected instead of born leaking.
 
 Passwords are never stored: werkzeug's generate_password_hash (salted, per
 user) goes into the DB, check_password_hash verifies at login. Sessions are
@@ -38,7 +39,12 @@ bp = Blueprint("auth", __name__)
 _get_db = None
 
 # Endpoints reachable without a session. Everything else is denied.
-PUBLIC_ENDPOINTS = {"auth.login", "auth.register", "static"}
+# `landing_page` and `landing_asset` are the public marketing page at "/" and
+# the videos it embeds: a landing page behind the gate would redirect every
+# first-time visitor to a login form, which defeats its purpose. Neither reads
+# the database nor the session -- they serve docs/ off disk (see landing.py).
+PUBLIC_ENDPOINTS = {"auth.login", "auth.register", "static",
+                    "landing_page", "landing_asset"}
 
 # Endpoints that are HTML pages: an anonymous browser is redirected to the
 # login form. Everything not listed is API-shaped and gets a plain 401 JSON.

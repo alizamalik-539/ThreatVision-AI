@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecOps-AI — Real-time network flow threat detection</title>
+<meta name="description" content="A flow-based network IDS with a model trained in-repo on CIC-IDS-2017, MITRE ATT&CK attribution, and a grounded AI triage layer. 0.985 F1 at a 0.15% per-flow false-positive rate.">
+<meta property="og:title" content="SecOps-AI — Threat detection, honestly measured">
+<meta property="og:description" content="Flow-based ML intrusion detection with MITRE ATT&CK attribution and a grounded AI layer. Every claim backed by a test or a measurement.">
+<meta property="og:image" content="assets/globe.jpg">
+<style>
+  :root{
+    --bg:#04070d; --glass:rgba(17,26,42,.55); --glass2:rgba(17,26,42,.75);
+    --line:rgba(148,163,184,.18); --line2:rgba(148,163,184,.10);
+    --ink:#eaf1fa; --ink2:#9aabc4; --ink3:#61748f;
+    --accent:#22d3ee; --crit:#ff5d5d; --ok:#34d399;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+
+  /* fixed video backdrop */
+  .backdrop{position:fixed;inset:0;z-index:0}
+  .backdrop video{width:100%;height:100%;object-fit:cover;opacity:.5}
+  .backdrop::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(ellipse at 70% 30%,rgba(4,7,13,.25),rgba(4,7,13,.88) 65%,#04070d 100%)}
+  .wrap{position:relative;z-index:2}
+
+  /* floating glass nav */
+  nav{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20;
+    display:flex;align-items:center;gap:26px;padding:11px 20px;border-radius:999px;
+    background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(22px) saturate(160%);
+    -webkit-backdrop-filter:blur(22px) saturate(160%);box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:calc(100vw - 24px)}
+  .brand{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:12px;letter-spacing:.2em;font-weight:700;white-space:nowrap}
+  .brand svg{width:17px;height:17px;color:var(--accent);flex:none}
+  .nl{display:flex;gap:20px;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink2)}
+  .nl a{transition:.2s}.nl a:hover{color:var(--accent)}
+  .navbtn{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
+    padding:8px 15px;border-radius:999px;background:var(--accent);color:#04222a;font-weight:700;cursor:pointer;border:none;white-space:nowrap}
+  .navbtn:hover{background:#67e8f9}
+  @media(max-width:820px){.nl{display:none}nav{gap:16px}}
+
+  header{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:130px 22px 70px}
+  .pill{display:inline-flex;align-items:center;gap:9px;padding:7px 15px;border-radius:999px;
+    background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink2)}
+  .pill i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:p 2s infinite}
+  @keyframes p{0%,100%{opacity:1}50%{opacity:.3}}
+  h1{margin-top:26px;font-size:clamp(38px,7vw,92px);font-weight:800;letter-spacing:-.04em;line-height:1;
+    background:linear-gradient(180deg,#fff 30%,#7fa8bd 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{margin-top:24px;max-width:64ch;color:var(--ink2);font-size:clamp(14px,1.5vw,17px);line-height:1.7}
+  .cta{margin-top:36px;display:flex;gap:13px;flex-wrap:wrap;justify-content:center}
+  .btn{padding:13px 26px;border-radius:11px;font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;transition:.25s;
+    border:1px solid var(--line);background:var(--glass);color:var(--ink);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:inline-block}
+  .btn:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#04222a;font-weight:700}
+  .btn.primary:hover{background:#67e8f9;color:#04222a;box-shadow:0 0 36px rgba(34,211,238,.4)}
+
+  .metrics{margin-top:70px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;width:min(1080px,100%)}
+  .m{padding:22px 20px;border-radius:16px;background:var(--glass);border:1px solid var(--line);
+    backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+    box-shadow:0 8px 32px rgba(0,0,0,.4);text-align:left;transition:.3s}
+  .m:hover{transform:translateY(-4px);border-color:rgba(34,211,238,.42)}
+  .m b{display:block;font-family:var(--mono);font-size:clamp(20px,2.6vw,32px);font-weight:700;letter-spacing:-.02em}
+  .m s{display:block;text-decoration:none;margin-top:7px;font-family:var(--mono);font-size:10px;
+    letter-spacing:.15em;text-transform:uppercase;color:var(--ink3);line-height:1.5}
+  .m.accent b{color:var(--accent)}
+
+  section{padding:100px 22px;max-width:1160px;margin:0 auto}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+  h2{font-size:clamp(25px,3.6vw,44px);font-weight:700;letter-spacing:-.028em;line-height:1.14;max-width:19ch}
+  .sub2{margin-top:16px;color:var(--ink2);font-size:15px;line-height:1.7;max-width:66ch}
+
+  .cards{margin-top:46px;display:grid;grid-template-columns:repeat(auto-fit,minmax(262px,1fr));gap:16px}
+  .c{padding:28px;border-radius:18px;background:var(--glass);border:1px solid var(--line);
+    backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);
+    box-shadow:0 8px 30px rgba(0,0,0,.35);transition:.3s}
+  .c:hover{transform:translateY(-4px);border-color:rgba(34,211,238,.4);box-shadow:0 14px 44px rgba(0,0,0,.5)}
+  .c .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;margin-bottom:18px;
+    background:rgba(34,211,238,.11);border:1px solid rgba(34,211,238,.28);color:var(--accent)}
+  .c .ic svg{width:19px;height:19px}
+  .c h3{font-size:16.5px;font-weight:650;margin-bottom:9px}
+  .c p{color:var(--ink2);font-size:13.5px;line-height:1.68}
+  .c code{font-family:var(--mono);font-size:12px;color:var(--accent)}
+
+  /* two-up video + copy */
+  .split{margin-top:56px;display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
+  @media(max-width:860px){.split{grid-template-columns:1fr;gap:28px}}
+  .vidbox{border-radius:18px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;
+    box-shadow:0 24px 70px rgba(0,0,0,.6);background:#000}
+  .vidbox video{width:100%;height:100%;object-fit:cover;display:block}
+  .split p{color:var(--ink2);font-size:14.5px;line-height:1.75}.split p+p{margin-top:14px}
+
+  /* mock console strip */
+  .console{margin-top:48px;border-radius:18px;overflow:hidden;border:1px solid var(--line);
+    background:var(--glass2);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .cbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line2)}
+  .cbar i{width:9px;height:9px;border-radius:50%;background:#2b3a52}
+  .cbar span{margin-left:10px;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--ink3)}
+  .row{display:grid;grid-template-columns:74px 1fr auto auto;gap:12px;align-items:center;
+    padding:13px 16px;border-bottom:1px solid var(--line2);font-family:var(--mono);font-size:12px}
+  .row:last-child{border-bottom:none}
+  .row .ip{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .tech{color:#fbbf24;font-size:10.5px;white-space:nowrap}
+  .row .time{color:var(--ink3);font-size:10.5px}
+  @media(max-width:640px){.row{grid-template-columns:1fr auto}.row .time,.row .tech{display:none}}
+  .badge{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:3px 9px;border-radius:5px;border:1px solid;white-space:nowrap}
+  .b-sus{color:var(--crit);border-color:rgba(255,93,93,.5);background:rgba(255,93,93,.1)}
+  .b-nor{color:var(--ink3);border-color:var(--line)}
+
+  .scope{margin-top:44px;border-radius:18px;padding:32px;border:1px solid rgba(34,211,238,.28);
+    background:linear-gradient(135deg,rgba(34,211,238,.07),rgba(17,26,42,.5) 60%);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  .scope h3{font-family:var(--mono);font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent);margin-bottom:15px}
+  .scope p{color:var(--ink2);font-size:14px;line-height:1.72;max-width:82ch}.scope p+p{margin-top:11px}
+  .scope b{color:var(--ink)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+  .chip{font-family:var(--mono);font-size:10.5px;padding:7px 13px;border-radius:999px;
+    border:1px solid var(--line);background:var(--glass);color:var(--ink2);backdrop-filter:blur(10px)}
+  footer{border-top:1px solid var(--line2);padding:36px 22px;text-align:center;
+    font-family:var(--mono);font-size:11px;color:var(--ink3);letter-spacing:.14em;line-height:2}
+  footer a:hover{color:var(--accent)}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div class="backdrop">
+  <video src="assets/globe.mp4" poster="assets/globe.jpg" autoplay muted loop playsinline preload="metadata"></video>
+</div>
+
+<nav>
+  <div class="brand">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+    SECOPS-AI
+  </div>
+  <div class="nl">
+    <a href="#pipeline">Pipeline</a><a href="#engine">Engine</a><a href="#scope">Scope</a>
+  </div>
+  <!-- data-console-cta: when served by the Flask app this becomes "Open console" -> /console -->
+  <a class="navbtn" data-console-cta href="https://github.com/Zaidzyy/SecOps-AI">View on GitHub</a>
+</nav>
+
+<div class="wrap">
+<header>
+  <div class="pill"><i></i> Flow-based intrusion detection</div>
+  <h1>Threat detection,<br>honestly measured.</h1>
+  <p class="lede">A real-time network flow IDS with a classifier trained in-repo on CIC-IDS-2017, MITRE ATT&amp;CK attribution, and a grounded AI layer that explains every alert from real data — and says so when it doesn't know.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Zaidzyy/SecOps-AI">View on GitHub</a>
+    <a class="btn" href="#scope">Read the metrics</a>
+  </div>
+
+  <div class="metrics">
+    <div class="m accent"><b>0.985</b><s>F1 · held-out test</s></div>
+    <div class="m accent"><b>0.15%</b><s>Per-flow false positives</s></div>
+    <div class="m"><b>0.949</b><s>Attribution macro-F1</s></div>
+    <div class="m"><b>24.8&times;</b><s>Throughput gain</s></div>
+    <div class="m"><b>224</b><s>Tests green</s></div>
+  </div>
+</header>
+
+<section id="pipeline">
+  <div class="kicker">Capabilities</div>
+  <h2>Five systems, one pipeline.</h2>
+  <p class="sub2">Each layer is independently tested — and independently honest about its limits.</p>
+  <div class="cards">
+    <div class="c">
+      <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></div>
+      <h3>Flow-based ML detection</h3><p>Packets aggregate into bidirectional flows scored by a gradient-boosted classifier, at an operating point chosen from a documented sweep under a hard 1% false-positive budget.</p>
+    </div>
+    <div class="c">
+      <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+      <h3>MITRE ATT&amp;CK attribution</h3><p>A second-stage model names the attack family, mapped to a verified technique through a static curated table. Below its confidence threshold it returns "unattributed" — never a guess.</p>
+    </div>
+    <div class="c">
+      <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.8 9.8 0 01-4-.8L3 21l1.9-3.8A7.9 7.9 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg></div>
+      <h3>Grounded AI triage &amp; chat</h3><p>A hard-bounded agent investigates alerts using real local tools; the chat answers from BM25 retrieval over incident history and cites the detections it used.</p>
+    </div>
+    <div class="c">
+      <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+      <h3>Reputation enrichment</h3><p>AbuseIPDB confidence scoring with TTL caching and a blocklist.de fallback. A failed lookup reads "unknown" — it is never reported as clean.</p>
+    </div>
+    <div class="c">
+      <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
+      <h3>Incident reports</h3><p>One click aggregates detection, technique, triage and reputation into a SOC-style report. The facts are generated in code; the model only writes the prose.</p>
+    </div>
+    <div class="c">
+      <div class="ic"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg></div>
+      <h3>Clone and run</h3><p>An unprivileged, non-root, CI-validated container. <code>docker compose up</code> boots a seeded console with real detections already on screen.</p>
+    </div>
+  </div>
+
+  <div class="console">
+    <div class="cbar"><i></i><i></i><i></i><span>DETECTION FEED · SAMPLE</span></div>
+    <div class="row"><span class="time">11:42:07</span><span class="ip">203.0.113.44 &rarr; 10.0.0.8:80</span><span class="tech">T1499 Endpoint DoS</span><span class="badge b-sus">Suspicious</span></div>
+    <div class="row"><span class="time">11:42:03</span><span class="ip">198.51.100.7 &rarr; 10.0.0.8:443</span><span class="tech">T1046 Service Discovery</span><span class="badge b-sus">Suspicious</span></div>
+    <div class="row"><span class="time">11:41:58</span><span class="ip">192.0.2.19 &rarr; 10.0.0.8:22</span><span class="tech">T1110 Brute Force</span><span class="badge b-sus">Suspicious</span></div>
+    <div class="row"><span class="time">11:41:51</span><span class="ip">203.0.113.90 &rarr; 10.0.0.8:443</span><span class="tech"></span><span class="badge b-nor">Normal</span></div>
+  </div>
+</section>
+
+<section id="engine" style="padding-top:20px">
+  <div class="kicker">The engine</div>
+  <h2>A model I trained — not one I borrowed.</h2>
+  <div class="split">
+    <div>
+      <p>The original build shipped a borrowed CNN whose feature contract was never published, so its verdicts on real traffic would have been meaningless. It was replaced with a gradient-boosted classifier trained in-repo on the exact six flow features the tracker emits.</p>
+      <p>The operating point wasn't guessed either. A class-weight frontier sweep selected it under a hard false-positive budget, landing at <b style="color:var(--ink)">0.15%</b> per-flow false positives on held-out data — with the full frontier saved alongside the model.</p>
+      <p>A compact Conv1D was benchmarked at its own tuned operating point for a fair comparison, and lost: <b style="color:var(--ink)">0.985</b> F1 versus <b style="color:var(--ink)">0.727</b>. Trees win on tabular flow features, and the numbers say so.</p>
+    </div>
+    <div class="vidbox"><video src="assets/attack.mp4" poster="assets/attack.jpg" autoplay muted loop playsinline preload="none"></video></div>
+  </div>
+</section>
+
+<section id="scope" style="padding-top:20px">
+  <div class="kicker">Honest scope</div>
+  <h2>What it catches — and what it doesn't.</h2>
+  <div class="scope">
+    <h3>Stated plainly</h3>
+    <p><b>In scope:</b> volumetric DoS and DDoS, port scans, and rate-based brute force — 0.93–0.99 recall per class at a 0.15% per-flow false-positive rate.</p>
+    <p><b>Out of scope:</b> content-based web attacks such as XSS and SQL injection. Six volumetric flow features cannot separate a malicious HTTP request from a benign one, and a class-weight sweep confirmed no weighting fixes it without flooding the operator with false alarms. The product claims none of them.</p>
+    <p>Every figure here is measured on CIC-IDS-2017 held-out test data — <b>not</b> on a live network. Live benign traffic is a different, hotter distribution, and that caveat ships with the numbers.</p>
+    <div class="chips">
+      <span class="chip">T1046 Network Service Discovery</span><span class="chip">T1498 Network DoS</span><span class="chip">T1499 Endpoint DoS</span>
+      <span class="chip">T1110 Brute Force</span><span class="chip">T1071 App-Layer Protocol</span><span class="chip">T1190 Exploit Public-Facing App</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  SECOPS-AI · GBT gate α=0.5 · thr 0.95 · CIC-IDS-2017 held-out test · 224 tests green<br>
+  <a href="https://github.com/Zaidzyy/SecOps-AI">github.com/Zaidzyy/SecOps-AI</a>
+</footer>
+</div>
+</body>
+</html>
