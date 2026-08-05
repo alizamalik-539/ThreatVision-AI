@@ -4,13 +4,10 @@
 
 # SecOps-AI: Real-Time AI-Driven SIEM Threat Operator
 
-**[Project page → zaidzyy.github.io/SecOps-AI](https://zaidzyy.github.io/SecOps-AI/)** ·
-**[Interactive demo → /demo.html](https://zaidzyy.github.io/SecOps-AI/demo.html)** — the
-metrics, the pipeline, and a working console you can click through, without
-cloning anything. The project page is also the app's public front door: running
-the console serves it at `/`, with the operator console itself at `/console`
-behind the login gate. See **Interactive demo** below for what the demo is and,
-just as importantly, what it is not.
+**Live: [project page](https://zaidzyy.github.io/SecOps-AI/) ·
+[interactive demo](https://zaidzyy.github.io/SecOps-AI/demo.html)** — the
+metrics, the pipeline, and a console you can click through without cloning
+anything.
 
 SecOps-AI is a real-time **network flow** threat-detection console. It captures
 live traffic — or replays a pcap through the identical path — aggregates packets
@@ -23,6 +20,30 @@ reports — plus throttled outbound alerting on critical events. Every AI output
 is grounded in real aggregated data and labelled advisory; nothing is
 fabricated. See **Threat Detection Engine** below for the model and its
 held-out metrics.
+
+**About those live links.** The project page doubles as the app's public front
+door — running the console serves the same file at `/`, with the operator
+console at `/console` behind the login gate. The demo runs the real frontend
+against **pre-recorded data from a real pipeline run — no live capture, no live
+LLM calls.** Every verdict, ATT&CK attribution, triage report and chat answer
+in it is genuine output the pipeline produced during a seeded run, replayed in
+your browser; nothing is generated on the fly and nothing is invented to fill
+gaps. That is what its banner says on every screen, and it is worth saying here
+too. Details, including how the data is proven safe to publish, are under
+**Public pages** below.
+
+**265 tests** cover the pipeline's ordering invariant, the model's serving
+fidelity against a committed dataset fixture, the auth gate, the grounding
+rules, and the demo export's privacy refusals:
+
+```bash
+pip install -r requirements.txt -r requirements-train.txt
+pytest -q
+```
+
+(The suite needs no `.env` and no keys — `tests/conftest.py` points `SECOPS_DB`
+at a temp file and supplies its own signing key, so it never touches your real
+database.)
 
 ---
 
@@ -196,9 +217,20 @@ timestamp, and a concise summary. Delivery failures are logged and swallowed
 
 ---
 
-## 🎬 Interactive demo (GitHub Pages, no backend)
+## 🎬 Public pages (GitHub Pages, no backend)
+
+Two pages ship from `docs/`, both static:
+
+**[zaidzyy.github.io/SecOps-AI](https://zaidzyy.github.io/SecOps-AI/)** — the
+project page.
+
+![SecOps-AI project page: the hero and the headline metrics strip](docs/screenshots/landing-page.jpg)
+*`docs/index.html` is one file serving two surfaces: GitHub Pages publishes it,
+and the running app serves the same file at `/` as its public front door, with
+the console gated at `/console`.*
 
 **[zaidzyy.github.io/SecOps-AI/demo.html](https://zaidzyy.github.io/SecOps-AI/demo.html)**
+— the interactive demo.
 
 A fully client-side console you can click through — feed, threat map, filter,
 AI triage, incident reports, and the operator chat — with no server, no
@@ -256,11 +288,11 @@ python -m http.server -d docs 8000                 # http://localhost:8000/demo.
 
 ## 🧠 Threat Detection Engine
 
-Packets alone can't be classified by a flow-trained model, so the pipeline is:
-
-```
-capture → flow aggregation (flow_tracker.py) → feature extraction → classifier (cnn_engine.py) → verdict → DB + dashboard
-```
+Packets alone can't be classified by a flow-trained model, so packets are
+aggregated into bidirectional flows first and the model scores the *flow* —
+`flow_tracker.py` → feature extraction → `cnn_engine.py` → verdict. The
+diagram under **System Architecture** above shows where that sits in the
+pipeline; this section is about the model itself.
 
 **Why we don't use the borrowed `SecIDS-CNN.h5`.** The project originally shipped
 `Keyven/SecIDS-CNN`, but its input is a 10-feature vector whose **feature names,
@@ -489,12 +521,36 @@ coverage, not a detection claim.
 
 ## 🛠️ Tech Stack & Infrastructure
 
-* **Backend Engine:** Python 3.10+ | Flask / FastAPI Core Architecture
-* **AI/ML Layer:** PyTorch / TensorFlow (CNN Packet IDS & NLP Sequence Classification)
-* **Inference Pipeline:** Groq API & Ollama Core Execution Edge (Llama 3.2 Deployment)
-* **Real-Time Data Layer:** WebSockets (Socket.IO) & Asynchronous Event Loops
-* **Storage Matrix:** Structured SQLite Database Engine for persistent audit logging and forensic traceability
-* **UI/UX Layer:** Hand-written CSS design system, HTML5, vendored Chart.js + Socket.IO client, bundled-GeoJSON SVG threat map (fully offline-capable)
+Everything below is what `requirements.txt` actually installs and what the code
+actually imports — no aspirational entries.
+
+* **Backend:** Python 3.10+, Flask 3.1 + Flask-SocketIO 5.6. No FastAPI, no
+  async framework: the concurrency lives in the threaded ingestion pipeline
+  (`pipeline.py`), not in the web layer.
+* **Detection models:** scikit-learn 1.9 — a gradient-boosted tree gate plus a
+  multi-class GBT attributor, both trained in-repo and loaded from `models/`
+  with joblib. **No deep learning at runtime**: TensorFlow appears only in
+  `requirements-train.txt`, imported lazily for the Conv1D baseline that is not
+  on the inference path, and PyTorch is not used anywhere in this project.
+* **Packet capture:** Scapy 2.7 (live NIC sniffing on the host; pcap replay
+  everywhere, including the container).
+* **LLM layer:** the **Groq API** (`llama-3.3-70b-versatile` for triage, chat,
+  and reports — override per feature with `SECOPS_TRIAGE_MODEL` /
+  `SECOPS_CHAT_MODEL` / `SECOPS_REPORT_MODEL`). **Ollama is optional and
+  separate**: it powers only the local edge-alert summary (`notify_ai`),
+  defaults to `llama3.2`, and the app degrades cleanly when it is absent.
+* **Retrieval:** Okapi BM25 implemented in-process (`rag.py`) over the
+  detections table — no vector database, no embedding model, no extra
+  dependency.
+* **Real-time transport:** Socket.IO over WebSocket; eventlet on the host,
+  gunicorn + `GeventWebSocketWorker` in the container.
+* **Storage:** SQLite in WAL mode, written by a single batched writer thread
+  (`pipeline.py`) so dashboard reads never block behind ingestion.
+* **Enrichment:** `requests` against geolocation-db and AbuseIPDB /
+  blocklist.de, behind `cachetools` TTL caches.
+* **Frontend:** hand-written CSS and vanilla JS, with Chart.js and the
+  Socket.IO client vendored under `static/` and the world map bundled as
+  GeoJSON — no CDN, no tile server, renders offline.
 
 ---
 
@@ -571,18 +627,20 @@ coverage, not a detection claim.
    > `SecIDS-CNN.h5`, which is no longer on the inference path — the shipped
    > detector is trained in-repo and loaded from `models/`.
 
-5. **Install & run local AI dependencies**:
-   
-   The system leverages local LLM inference for edge alert generation.
+5. **Ollama — optional, skip it unless you want edge alerts**:
 
-   **Install Ollama**: Download and install Ollama from `ollama.com`
+   Ollama powers exactly one thing: the local one-line summary `notify_ai()`
+   writes when a blacklisted IP is seen. Everything else — detection,
+   attribution, triage, chat, incident reports — runs without it. If Ollama is
+   absent or down, `notify_ai()` logs and degrades; the pipeline does not
+   notice.
 
-   **Pull Llama 3.2 model**:
    ```bash
-   ollama pull llama3.2
+   # only if you want edge alerts
+   ollama pull llama3.2      # then leave `ollama serve` running
    ```
 
-   Ensure Ollama is running in the background before starting the application.
+   Point it elsewhere with `SECOPS_OLLAMA_URL` / `SECOPS_OLLAMA_MODEL`.
 
 6. **Run the application**:
    
@@ -664,7 +722,10 @@ something smaller.
 
 - **Npcap (Windows)**: Ensure Npcap is installed for the Scapy packet sniffer to capture live network traffic.
 
-- **GPU Support**: TensorFlow defaults to CPU-only on Windows. For production-grade inference, consider running the project inside **WSL2 (Windows Subsystem for Linux)** to leverage CUDA/GPU acceleration.
+- **No GPU required**: the shipped detector is a scikit-learn gradient-boosted
+  model. Inference is CPU-only, microseconds per flow, and a GPU would do
+  nothing for it — the pipeline's real bottleneck is geo/reputation HTTP on
+  cache misses, which is why enrichment is threaded and TTL-cached.
 
 ## Usage
 
@@ -721,6 +782,9 @@ dropped.
 | `GET /threat-map` | Detections aggregated to map points: lat, lon, country, count, worst verdict. |
 | `GET /stats` | Live counters: packets/sec, unique IPs, drops, suspicious count, pipeline health. |
 | `GET /telemetry?page=&page_size=` | Raw per-packet telemetry, kept queryable but separate. |
+| `GET /attack-coverage` | Techniques observed, with the unattributed count beside them. |
+| `GET /pipeline-stats` | Per-shard queue depth, drops, and ignored-packet counters. |
+| `POST /chat` | Operator chat: BM25 retrieval over incident history, with citations. |
 | `POST /triage/<id>` | On-demand AI triage for one detection (cached on the row). |
 | `POST /report/<id>` | Generate (or return the cached) incident report for one detection. |
 | `GET /report/<id>.md` | Markdown export of the cached report (404 until generated). |
@@ -749,6 +813,16 @@ What the app does:
 - **Full multi-user auth** — `/register`, `/login`, `/logout` against a `users`
   table. Passwords are stored only as salted hashes
   (`werkzeug.security.generate_password_hash`); plaintext never touches the DB.
+- **Self-service password change** — `/change-password` (current → new →
+  confirm), reachable from the console header. The current password is
+  re-verified before anything is written, so a borrowed session cannot be
+  turned into permanent account takeover; the new password is re-hashed with
+  the same werkzeug helper, must satisfy the same rules registration enforces,
+  and must differ from the current one. On success the session is **re-issued**
+  — the operator stays signed in, but the old CSRF token dies with the old
+  session, so the token that authorised the change cannot be replayed.
+  Deliberately **not** included: forgot-password/email reset, which would need
+  mail delivery and a token store this project does not have.
 - **Default-deny access control** — every route except the auth pages requires a
   logged-in session (anonymous browsers are redirected to `/login`; API calls get
   a `401`). New routes are protected by default, not by remembering a decorator.
@@ -758,8 +832,8 @@ What the app does:
 - **Session cookies** are `HttpOnly` + `SameSite=Lax`, `Secure` when you set
   `SECOPS_COOKIE_SECURE=1` behind HTTPS. The signing key must come from the
   environment (`SECOPS_SECRET_KEY`) — the server refuses to start without one.
-- **CSRF tokens** on the login/register/logout forms (per-session,
-  constant-time compared).
+- **CSRF tokens** on every state-changing form — login, register, logout, and
+  change-password (per-session, constant-time compared).
 - **Login throttling** — 5 failed attempts per IP in 5 minutes returns `429`.
   In-memory and per-process: enough for a single-instance demo, not for a
   multi-process deployment.
@@ -773,9 +847,12 @@ What it deliberately does **not** claim:
   security-relevant on a real network needs a TLS-terminating proxy in front.
 - **No secrets manager** — keys live in `.env` (gitignored), which is fine for a
   demo and inadequate for production.
-- **Werkzeug dev server** — still the dev server underneath; a production WSGI
-  server is Phase 4b (Docker) territory, along with rate limiting that survives
-  multiple processes.
+- **The bare-metal path is the dev server** — `python app_groq.py` runs
+  Werkzeug/eventlet, which is fine for local use and not a production server.
+  The container does not have this problem: it serves through gunicorn with a
+  `GeventWebSocketWorker` (see **Docker** above). What is still missing either
+  way is rate limiting that survives multiple processes — the login throttle is
+  per-process, in-memory state.
 
 ## License
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for more information.
