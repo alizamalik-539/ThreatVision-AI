@@ -1,6 +1,8 @@
 # SecOps-AI — Real-Time Network Flow Threat Detection & AI Triage
 
-**Live Demo (No Backend): [zaidzyy.github.io/SecOps-AI](https://zaidzyy.github.io/SecOps-AI/) ·**
+**Live, no backend needed:
+[project page](https://zaidzyy.github.io/SecOps-AI/) ·
+[interactive demo](https://zaidzyy.github.io/SecOps-AI/demo.html)**
 
 ![SecOps-AI project page: the hero and the headline metrics strip](docs/screenshots/landing-page.jpg)
 
@@ -11,40 +13,64 @@ classifier trained in-repo on CIC-IDS-2017**. Flagged flows are attributed to
 **MITRE ATT&CK** techniques by a second-stage model, enriched with third-party
 IP reputation, and made actionable by a **Groq-accelerated LLM layer**: bounded
 agentic triage, retrieval-grounded operator chat, and one-click incident
-reports — plus throttled outbound alerting on critical events. Every AI output
-is grounded in real aggregated data and labelled advisory; nothing is
-fabricated. See **Threat Detection Engine** below for the model and its
-held-out metrics.
+reports — plus throttled outbound alerting on critical events.
 
-**About those live links.** The project page doubles as the app's public front
-door — running the console serves the same file at `/`, with the operator
-console at `/console` behind the login gate. The demo runs the real frontend
-against **pre-recorded data from a real pipeline run — no live capture, no live
-LLM calls.** Every verdict, ATT&CK attribution, triage report and chat answer
-in it is genuine output the pipeline produced during a seeded run, replayed in
-your browser; nothing is generated on the fly and nothing is invented to fill
-gaps. That is what its banner says on every screen, and it is worth saying here
-too. Details, including how the data is proven safe to publish, are under
-**Public pages** below.
+The demo is the real frontend over **pre-recorded data from a real pipeline run
+— no live capture, no live LLM calls**, exactly as its banner says. The project
+page doubles as the app's front door: the running console serves it at `/`, with
+the operator console at `/console` behind the login gate.
 
-**265 tests** cover the pipeline's ordering invariant, the model's serving
-fidelity against a committed dataset fixture, the auth gate, the grounding
-rules, and the demo export's privacy refusals:
+**The grounding rule, stated once — it governs all three AI features.** Every
+LLM output is built only from real aggregated data this system already holds,
+its citations are filtered **in code** against the records actually retrieved,
+what the system does not know is stated rather than papered over, and the whole
+thing is labelled AI-generated advisory. Nothing is fabricated. Each AI section
+below only describes what is specific to it.
+
+## Headline metrics
+
+Both models swept over the same α × threshold grid under the same FPR budget,
+each reported at its own best point — scoring the baseline at the primary's
+threshold would rig the comparison. CIC-IDS-2017 held-out test split; how the
+model was trained and selected is under **Threat Detection Engine**:
+
+| Model | Own operating point | Per-flow benign FPR (CIC-IDS-2017 held-out test) | Macro recall | Weighted recall | F1 |
+|---|---|---|---|---|---|
+| **GBT (shipped)** | α=0.5, thr=0.95 | **0.15%** (budget ≤ 1%) | **0.723** | 0.974 | **0.985** |
+| Conv1D (baseline) | α=0.15, thr=0.65 | 0.98% | 0.294 | 0.596 | 0.727 |
+
+**Scope — read this before the numbers.** The 6 features describe a flow's
+*volume and shape*, so this detector catches **volumetric DoS/DDoS and
+rate-based attacks** (0.93–0.99 recall on DDoS, the four DoS variants, FTP/SSH
+brute force, PortScan). It **cannot** detect content-based attacks — Web Attack
+XSS / SQL Injection / Brute Force, Infiltration — because in packet-and-byte
+terms a malicious HTTP request looks like a benign one, and no class weighting
+fixes that. Those classes sit near zero recall and **the project claims none of
+them**. Full per-class table under **Threat Detection Engine**.
+
+Every number here is measured on CIC-IDS-2017, not on a live network. Live
+benign traffic is a different, hotter distribution, so no live-network FPR is
+claimed.
+
+## Quickstart
 
 ```bash
-pip install -r requirements.txt -r requirements-train.txt
-pytest -q
+docker compose up          # console at localhost:5000 -> /console, seeded with real detections
+pytest -q                  # 265 tests, no .env and no keys needed
 ```
 
-(The suite needs no `.env` and no keys — `tests/conftest.py` points `SECOPS_DB`
-at a temp file and supplies its own signing key, so it never touches your real
-database.)
+`docker compose up` replays two captures through the real pipeline on first
+boot, so the console opens already populated — see **Docker** for what the
+container is and is not. The suite needs no credentials: `tests/conftest.py`
+points `SECOPS_DB` at a temp file and supplies its own signing key, so it never
+touches your real database. It covers the pipeline's ordering invariant, the
+model's serving fidelity against a committed dataset fixture, the auth gate, the
+grounding rules, and the demo export's privacy refusals.
 
 ---
 
 ![SecOps-AI console: stat strip, threat map, live detection feed with ATT&CK badges, and traffic charts](docs/screenshots/console-overview.jpg)
 *The console on a fresh `docker compose up`: the demo seed replays benign public-IP traffic (map spread) plus the in-scope attack capture, so the feed shows suspicious flows with ATT&CK technique badges and working triage/report actions — all real data through the live pipeline.*
-
 
 ---
 
@@ -75,36 +101,30 @@ More captures in `docs/screenshots/`.
 ![ATT&CK coverage panel and the operator chat answering with citation chips](docs/screenshots/attack-coverage-and-chat.jpg)
 *Left: the ATT&CK coverage panel (techniques observed, with the honest unattributed counter). Right: the operator chat answering a question grounded in retrieved incidents, each reply carrying citation chips (detection id · technique · source IP).*
 
-The chat answers from **retrieved incidents, not the model's memory**. Each
-question is scored against the entire detections table with **BM25 lexical
-retrieval** — in-process, zero new dependencies, index rebuilt from SQLite in
-milliseconds and delta-synced before every answer. It is deliberately *not*
-vector/embedding search: this corpus is IPs, ports, T-numbers and country
-names, where exact-term matching wins (a question about `131.203.88.83` must
-match that literal token), and an embedding stack would bloat the 639MB
-container. The retriever sits behind a one-method interface so an embedding
-backend could slot in later if the corpus grows prose.
+Specific to chat: the model's only source of facts is the top-k incidents that
+BM25 retrieved, and an empty retrieval is stated in the answer. Each question is
+scored against the entire detections table — in-process, zero new dependencies,
+index rebuilt from SQLite in milliseconds and delta-synced before every answer.
 
-Grounding is enforced in code, same discipline as the triage agent: the top-k
-retrieved incidents are the model's only source of facts about this network,
-its citations are filtered against the ids actually retrieved, and an empty
-retrieval is stated in the answer rather than papered over. Replies carry
-citation chips (detection id, technique, source IP) and an advisory label.
-Degradation: retrieval failure falls back to the old recent-logs context,
-plainly labelled; Groq absent/unreachable is a clean "chat unavailable", never
-a crash.
+It is deliberately *not* vector/embedding search: this corpus is IPs, ports,
+T-numbers and country names, where exact-term matching wins (a question about
+`131.203.88.83` must match that literal token), and an embedding stack would
+bloat the 639MB container. The retriever sits behind a one-method interface so
+an embedding backend could slot in later if the corpus grows prose.
+
+Degradation: retrieval failure falls back to the recent-logs context, plainly
+labelled; Groq absent/unreachable is a clean "chat unavailable", never a crash.
 
 ### AI triage — bounded agent on demand
 
 ![AI triage modal: severity, summary, likely intent, advisory actions, and evidence citing the tools that ran](docs/screenshots/triage-modal.jpg)
 *The triage modal for one detection: severity, one-line summary, likely intent, playbook-based advisory actions, and an evidence list where every row cites the local tool whose result produced it — a fabricated citation is dropped in code.*
 
-Suspicious feed rows carry a **triage** action: a hard-bounded Groq tool-use
-loop (max 5 tool calls, then forced synthesis) over real local tools only —
-IP reputation, related flows, prior detections, and the curated ATT&CK
-playbooks. Evidence citing a tool that never executed is dropped in code; the
-report is cached on the detection so re-opening never re-bills the LLM, and
-it is labelled AI-generated advisory throughout.
+Specific to triage: the agent is **hard-bounded** — a Groq tool-use loop capped
+at 5 tool calls, then forced synthesis — and its tools are real local ones only
+(IP reputation, related flows, prior detections, the curated ATT&CK playbooks),
+so evidence citing a tool that never executed is dropped. The result is cached
+on the detection, so re-opening never re-bills the LLM.
 
 ### Incident reports — the capstone over Features 1–4
 
@@ -123,15 +143,12 @@ a SOC-style incident report:
 - **related flows and suspicious history** for the source IP, from which a
   chronological **timeline** and an **IOC table** are derived.
 
-**Grounding, one step further than triage/chat:** the factual sections
-(timeline, IOCs, ATT&CK mapping, reputation, activity counts, data gaps)
-are **built in code from database rows** — the LLM never touches them. One
-Groq call writes only the synthesis (executive summary, narrative, severity,
-playbook-based recommended actions), and its cited detection ids are
-filtered in code against the ids actually present in the aggregation. What
-the system does not know is listed under **Known data gaps**, never papered
-over. The whole document is labelled *AI-generated incident report
-(advisory)*.
+Specific to reports: grounding goes one step further than triage/chat. The
+factual sections (timeline, IOCs, ATT&CK mapping, reputation, activity counts,
+data gaps) are **built in code from database rows** — the LLM never touches
+them. One Groq call writes only the synthesis (executive summary, narrative,
+severity, playbook-based recommended actions), and what the system does not know
+is listed under **Known data gaps**.
 
 **Export:** `GET /report/<id>.md` downloads Markdown (zero-dependency, the
 primary format); `GET /report/<id>/view` renders a print-optimized,
@@ -217,7 +234,12 @@ never overrides the gate's verdict.
 * **Outbound alerting:** Config-driven generic webhook (Slack/Discord-compatible) on critical events, throttled against alert storms and off by default.
 * **SOC Console:** A self-contained operator dashboard (hand-written CSS, vendored Chart.js/Socket.IO, bundled world GeoJSON — no CDN, no tile server, renders offline): live threat map, ATT&CK-badged detection feed, pipeline counters, the coverage panel, and the triage / chat / report actions. See **SOC Console** below.
 
-**What "24.8× vs synchronous · benchmark" means, stated in full.**
+**24.8× vs synchronous · benchmark** — a controlled benchmark with simulated
+lookup latency, not live traffic.
+
+<details>
+<summary>What that figure means, stated in full</summary>
+
 `scripts/bench_pipeline.py` replays a **4 800-packet, 300-unique-public-IP**
 capture through the real path, with the geo/reputation network **stubbed at a
 fixed 10 ms simulated lookup latency** — stubbed both so the benchmark cannot
@@ -234,6 +256,8 @@ the later flow-sharding measurements, which were A/B'd separately on one
 machine and moved throughput ~880 → ~920 pkt/s (about 4%). Sharding was a
 correctness fix for flow ordering, not a throughput feature — the reasoning is
 in `pipeline.py`'s module docstring.
+
+</details>
 
 ---
 
@@ -276,22 +300,14 @@ fine per-shape and is unusable per-flow (we measured a 12× gap on an earlier
 fully class-balanced fit). Every benign FPR quoted here weights each shape by
 its real multiplicity in the dataset.
 
-**The benchmark is like-for-like: each model at its own tuned operating point.**
-Both models are swept over the same α × threshold grid under the same FPR
-budget, and each is reported at its own best point — scoring the baseline at
-the primary's threshold would rig the comparison. On the CIC-IDS-2017
-held-out test split:
-
-| Model | Own operating point | Per-flow benign FPR (CIC-IDS-2017 held-out test) | Macro recall | Weighted recall | F1 |
-|---|---|---|---|---|---|
-| **GBT (shipped)** | α=0.5, thr=0.95 | **0.15%** (budget ≤ 1%) | **0.723** | 0.974 | **0.985** |
-| Conv1D (baseline) | α=0.15, thr=0.65 | 0.98% | 0.294 | 0.596 | 0.727 |
-
-Every number above is measured on CIC-IDS-2017, not on a live network. Live
-benign traffic is a different distribution and runs hotter — in LAN capture we
-observe benign flows scoring closer to the threshold than the dataset's benign
-does — so no live-network FPR is claimed here; the budget governs the dataset
+**The benchmark is like-for-like: each model at its own tuned operating point** —
+the headline table is at the top of this README. In LAN capture we observe
+benign flows scoring closer to the threshold than the dataset's benign does,
+which is why no live-network FPR is claimed; the budget governs the dataset
 evaluation that selected the operating point.
+
+<details>
+<summary>Split methodology, confusion matrices, and the leakage check</summary>
 
 | Split | Meaning | GBT F1 | Conv1D F1 |
 |---|---|---|---|
@@ -317,6 +333,8 @@ own (univariate AUC and a one-split decision stump); the strongest is
 single feature is doing the work. Full numbers, both frontiers, and all four
 split methodologies: `models/metrics.json`.
 
+</details>
+
 **Retrain / reproduce:**
 ```bash
 python train_flow_model.py --parquet path/to/CICIDS_Flow.parquet
@@ -336,17 +354,21 @@ reconstructed into packets, plus benign flows. Replaying it fires suspicious on
 the attack flows at each class's measured recall and keeps every benign flow
 quiet. Regenerate with `scripts/make_dos_pcap.py`.
 
-**The TCP flag features were removed — they never transferred.** Making the flag
-features match CIC-IDS-2017's encoding (binary presence, not counts) was an earlier
-fix that got them *in distribution* but not *correct*: CIC-IDS-2017 records
-PortScan flows with `syn=rst=ack=0`, while a real port scan on the wire obviously
-sets SYN. The model had learned "PortScan means the flags are zero" — true of the
-dataset, false of the network — so it scored ~1.00 on dataset PortScan rows and
+<details>
+<summary><b>Why the TCP flag features were removed — they never transferred</b></summary>
+
+Making the flag features match CIC-IDS-2017's encoding (binary presence, not counts)
+was an earlier fix that got them *in distribution* but not *correct*: CIC-IDS-2017
+records PortScan flows with `syn=rst=ack=0`, while a real port scan on the wire
+obviously sets SYN. The model had learned "PortScan means the flags are zero" — true
+of the dataset, false of the network — so it scored ~1.00 on dataset PortScan rows and
 never fired on live scan traffic. A feature whose meaning differs between training
 and serving is worse than no feature. The detector now uses only the **6 features
 whose train/serve semantics are identical** (duration, protocol, per-direction
 packet and byte counts). `flow_tracker` still tracks flags for TCP-teardown
 detection; they are no longer model input.
+
+</details>
 
 **Serving fidelity is verified, not assumed.** `tests/test_feature_alignment.py`
 runs a committed 452-row CIC-IDS-2017 fixture through the live path
@@ -369,10 +391,13 @@ DoS/DDoS and rate-based detection, no content-based detection claimed at any
 weighting. Per-class recall at the shipped operating point is the table below;
 **coverage claims must come from it, not from the headline F1.**
 
-**Per-class live recall at the shipped operating point** (α=0.5, thr=0.95, on
-the dedup + stratified held-out **test** split — the headline split, computed
-in `models/metrics.json`). Recall is what fraction of that class's flows the
-Stage-1 gate flags suspicious. Grouped by whether the class is *in scope*:
+<details>
+<summary><b>Per-class recall at the shipped operating point — full table, and how to read it</b></summary>
+
+(α=0.5, thr=0.95, on the dedup + stratified held-out **test** split — the
+headline split, computed in `models/metrics.json`). Recall is what fraction of
+that class's flows the Stage-1 gate flags suspicious. Grouped by whether the
+class is *in scope*:
 
 | In-scope (volumetric / rate-based) | n (test) | Recall | | Out-of-scope (not claimed) | n (test) | Recall |
 |---|---:|---:|---|---|---:|---:|
@@ -409,6 +434,8 @@ which lets the three high-volume DoS/DDoS classes dominate) is **0.974**. The
 gap between them is the scope story in one number: strong where it is aimed,
 weak on the content classes it does not claim.
 
+</details>
+
 ### MITRE ATT&CK mapping — two-stage by design
 
 A binary detector cannot name a technique, so attribution is a **separate,
@@ -437,7 +464,10 @@ honestly-scoped second stage**:
 Stage 1 — exact-duplicate shapes removed before splitting): argmax macro-F1
 **0.949** across 7 families, and **accuracy-when-attributed 0.998 at coverage
 0.9999** (the confidence gate almost never has to abstain on the mapped
-families). Per family:
+families).
+
+<details>
+<summary>Per-family reliability table</summary>
 
 | family | technique | n (test) | recall | accuracy when attributed |
 |---|---|---:|---:|---:|
@@ -456,6 +486,8 @@ correct Stage-1 flag** — it presumes the flow reached Stage 2, so it is bounde
 by Stage 1's per-class recall above, not independent of it. Full confusion
 matrix and per-family table: `models/secids_attributor_meta.json` and
 `models/confusion_attributor.png`.
+
+</details>
 
 **Unattributed when unsure.** The attributor abstains rather than guess: a
 prediction below its validation-chosen confidence threshold, or of the "other"
@@ -505,118 +537,76 @@ actually imports — no aspirational entries.
 
 ---
 
-## Installation
+## Installation (bare metal — live sniffing)
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/Zaidzyy/SecOps-AI.git
-   cd SecOps-AI
-   ```
+Docker is the faster path (**Quickstart** above); install locally when you want
+live NIC capture, which the container deliberately cannot do.
 
-2. **Set up a virtual environment (Recommended)**:
-   
-   It is best practice to run the application in a virtual environment to avoid dependency conflicts.
+```bash
+git clone https://github.com/Zaidzyy/SecOps-AI.git && cd SecOps-AI
+python -m venv venv && .\venv\Scripts\Activate.ps1   # PowerShell
+pip install -r requirements.txt                      # runtime only
+```
 
-   ```bash
-   # Create the virtual environment
-   python -m venv venv
+Create `.env` with one required key and two optional ones:
 
-   # Activate it (Windows PowerShell)
-   .\venv\Scripts\Activate.ps1
-   ```
+```env
+SECOPS_SECRET_KEY=paste_a_long_random_hex_string_here   # REQUIRED — signs session cookies
+GROQ_API_KEY=your_groq_api_key_here                     # optional — the AI features
+SECOPS_ABUSEIPDB_KEY=your_abuseipdb_key_here            # optional — richer reputation
+```
 
-3. **Install dependencies**:
+Generate the secret with `python -c "import secrets; print(secrets.token_hex(32))"`;
+the server refuses to start without it. Groq keys come from `console.groq.com` —
+without one the console still detects, attributes, and enriches, and only
+triage/chat/reports degrade. Without an AbuseIPDB key everything runs on the
+keyless blocklist.de path.
 
-   Runtime only — Flask/SocketIO, Scapy, and the shipped GBT detector. This is all
-   you need to run the dashboard, live sniffing, and pcap replay:
+```bash
+python app_groq.py        # Administrator PowerShell — sniffing needs privileges
+```
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+Then open `http://127.0.0.1:5000`: `/` is the public landing page, the console
+is at **`/console`** — register at `/register`, then log in. Every console page,
+data endpoint, and the WebSocket requires a session; only the landing page and
+auth forms answer anonymously.
 
-   TensorFlow is **not** a runtime dependency: the shipped detector is the
-   gradient-boosted model, and `cnn_engine.py` imports TensorFlow lazily, only in
-   the Conv1D-baseline branch. Install the extra manifest only to retrain, run the
-   Conv1D benchmark, or run the tests:
+<details>
+<summary>Optional env vars, dependency pinning, and the retired <code>HF_TOKEN</code></summary>
 
-   ```bash
-   pip install -r requirements.txt -r requirements-train.txt
-   ```
+Optional overrides (defaults in parentheses): `SECOPS_HOST` (`127.0.0.1`),
+`SECOPS_PORT` (`5000`), `SECOPS_ALLOWED_ORIGINS` (the local origin),
+`SECOPS_DEBUG` (`0`), `SECOPS_COOKIE_SECURE` (`0`; set `1` behind HTTPS),
+`SECOPS_ALERT_WEBHOOK` (unset = outbound alerting off — see **Outbound
+alerting** above), `SECOPS_OLLAMA_URL` / `SECOPS_OLLAMA_MODEL`.
 
-   > Runtime versions are pinned to the environment the shipped model was
-   > serialized under. `numpy`/`scikit-learn`/`joblib` must match, or loading
-   > `models/secids_flow_gbt.joblib` fails with
-   > `PCG64 is not a known BitGenerator module`.
+**Training/test extras.** TensorFlow is **not** a runtime dependency: the
+shipped detector is the gradient-boosted model, and `cnn_engine.py` imports
+TensorFlow lazily, only in the Conv1D-baseline branch. Install the extra
+manifest only to retrain, run the Conv1D benchmark, or run the tests:
 
-4. **Configure environment variables**:
-   
-   Create a file named `.env` in the root directory. This file will securely store your credentials.
+```bash
+pip install -r requirements.txt -r requirements-train.txt
+```
 
-   ```env
-   GROQ_API_KEY=your_groq_api_key_here
-   SECOPS_SECRET_KEY=paste_a_long_random_hex_string_here
-   SECOPS_ABUSEIPDB_KEY=your_abuseipdb_key_here   # optional — see below
-   ```
+> Runtime versions are pinned to the environment the shipped model was
+> serialized under. `numpy`/`scikit-learn`/`joblib` must match, or loading
+> `models/secids_flow_gbt.joblib` fails with
+> `PCG64 is not a known BitGenerator module`.
 
-   - **GROQ_API_KEY**: Get your API key from `console.groq.com`
-   - **SECOPS_SECRET_KEY**: signs the login session cookies — **required to start
-     the server**. Generate one with:
-     ```bash
-     python -c "import secrets; print(secrets.token_hex(32))"
-     ```
-   - **SECOPS_ABUSEIPDB_KEY** (optional): enables the richer AbuseIPDB
-     reputation source — see **IP reputation sources** below. Without it,
-     everything works on the keyless blocklist.de path.
+> `HF_TOKEN` is no longer required. It existed only to download the borrowed
+> `SecIDS-CNN.h5`, which is no longer on the inference path — the shipped
+> detector is trained in-repo and loaded from `models/`.
 
-   Optional overrides (defaults in parentheses): `SECOPS_HOST` (`127.0.0.1`),
-   `SECOPS_PORT` (`5000`), `SECOPS_ALLOWED_ORIGINS` (the local origin),
-   `SECOPS_DEBUG` (`0`), `SECOPS_COOKIE_SECURE` (`0`; set `1` behind HTTPS),
-   `SECOPS_ALERT_WEBHOOK` (unset = outbound alerting off — see **Outbound
-   alerting** above).
+**Ollama is optional** — it powers only the local one-line summary `notify_ai()`
+writes when a blacklisted IP is seen. Everything else runs without it, and it
+degrades cleanly when absent:
 
-   > `HF_TOKEN` is no longer required. It existed only to download the borrowed
-   > `SecIDS-CNN.h5`, which is no longer on the inference path — the shipped
-   > detector is trained in-repo and loaded from `models/`.
+```bash
+ollama pull llama3.2      # then leave `ollama serve` running
+```
 
-5. **Ollama — optional, skip it unless you want edge alerts**:
-
-   Ollama powers exactly one thing: the local one-line summary `notify_ai()`
-   writes when a blacklisted IP is seen. Everything else — detection,
-   attribution, triage, chat, incident reports — runs without it. If Ollama is
-   absent or down, `notify_ai()` logs and degrades; the pipeline does not
-   notice.
-
-   ```bash
-   # only if you want edge alerts
-   ollama pull llama3.2      # then leave `ollama serve` running
-   ```
-
-   Point it elsewhere with `SECOPS_OLLAMA_URL` / `SECOPS_OLLAMA_MODEL`.
-
-6. **Run the application**:
-   
-   Start the SecOps-AI pipeline.
-
-   > **Note:** Packet sniffing requires **Administrator privileges**.
-
-   ```bash
-   # Run in Administrator PowerShell
-   python app_groq.py
-   ```
-
-7. **Access the dashboard**:
-   
-   Once the server is running, open your browser and navigate to:
-
-   ```text
-   http://127.0.0.1:5000
-   ```
-
-   `/` is the public landing page (no login). The console lives at
-   **`/console`** — register an operator account first (`/register`), then log
-   in. Every console page, data endpoint, and the live WebSocket stream
-   requires a logged-in session; only the landing page and the auth forms
-   answer anonymously.
+</details>
 
 ## Docker
 
@@ -678,11 +668,6 @@ something smaller.
   nothing for it — the pipeline's real bottleneck is geo/reputation HTTP on
   cache misses, which is why enrichment is threaded and TTL-cached.
 
-## Usage
-
-- **Real-time monitoring**: Receive live metrics, network activity, and AI-generated alerts in real-time.
-- **Customizable API**: Integrate with Groq to leverage high-performance AI analysis.
-
 ## IP reputation sources
 
 Every public source IP is enriched with a reputation lookup (TTL-cached in
@@ -727,6 +712,9 @@ noise. `migrations.py` splits existing databases automatically and idempotently
 on startup; the original table is archived as `network_requests_legacy`, not
 dropped.
 
+<details>
+<summary><b>Read API — endpoint reference</b></summary>
+
 | Endpoint | Returns |
 | --- | --- |
 | `GET /detections?page=&page_size=&verdict=` | Paginated detection feed, newest first. |
@@ -740,6 +728,8 @@ dropped.
 | `POST /report/<id>` | Generate (or return the cached) incident report for one detection. |
 | `GET /report/<id>.md` | Markdown export of the cached report (404 until generated). |
 | `GET /report/<id>/view` | Print-optimized HTML report view (browser → Save as PDF). |
+
+</details>
 
 ### Demo data
 
@@ -757,7 +747,13 @@ Regenerate it with `python scripts/make_demo_pcap.py`.
 ## Security
 
 **Scope, honestly stated: this is app-level authentication for a demo/portfolio
-project, not production hardening.**
+project, not production hardening.** Multi-user auth with salted hashes, a
+default-deny gate over every route and the WebSocket, CSRF on every form, and
+login throttling — with no TLS termination, no secrets manager, and no
+multi-process rate limiting.
+
+<details>
+<summary><b>What the app does, and what it deliberately does not claim</b></summary>
 
 What the app does:
 
@@ -805,6 +801,7 @@ What it deliberately does **not** claim:
   way is rate limiting that survives multiple processes — the login throttle is
   per-process, in-memory state.
 
+</details>
+
 ## License
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for more information.
-```
