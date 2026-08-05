@@ -28,7 +28,7 @@ held-out metrics.
 
 ## 🚀 System Architecture & Core Capabilities
 
-The architecture is split into a high-concurrency data ingestion engine, an embedded deep learning classification layer, and an accelerated AI orchestration tier:
+Three layers: a flow-sharded ingestion pipeline, a two-stage tree-based detection layer, and a grounded AI layer over its results. No deep learning is on the inference path — the shipped detector is a gradient-boosted **tree** model, and the Conv1D network is a documented losing baseline (see **Threat Detection Engine**).
 
 ```mermaid
 flowchart TD
@@ -69,8 +69,8 @@ answers normal/suspicious at its FPR-tuned threshold, and only the flows it flag
 Stage 2, which names the attack family and maps it to an ATT&CK technique — the attributor
 never overrides the gate's verdict.
 
-* **Flow-based ML threat detection:** Sniffed packets are aggregated into bidirectional flows (`flow_tracker.py`) and scored by a classifier we trained ourselves on CIC-IDS-2017 flow features (`cnn_engine.py`). See **Threat Detection Engine** below for the model, its held-out metrics, and why the borrowed `SecIDS-CNN.h5` is not used for inference.
-* **Sharded ingestion pipeline:** A Flask-SocketIO server with a flow-key-sharded capture→enrichment→single-writer pipeline (`pipeline.py`), optimized for real-time bi-directional telemetry streaming over WebSocket, TTL-cached geo/reputation enrichment, and concurrent system-metric tracking (CPU, RAM, disk).
+* **Flow-based ML threat detection:** Sniffed packets are aggregated into bidirectional flows (`flow_tracker.py`) and scored by a gradient-boosted tree classifier we trained ourselves on CIC-IDS-2017 flow features (`cnn_engine.py`). See **Threat Detection Engine** below for the model, its held-out metrics, and why the borrowed `SecIDS-CNN.h5` is not used for inference.
+* **Sharded ingestion pipeline:** A Flask-SocketIO server with a flow-key-sharded capture→enrichment→single-writer pipeline (`pipeline.py`): telemetry streamed to the console over WebSocket, TTL-cached geo/reputation enrichment, and concurrent system-metric tracking (CPU, RAM, disk).
 * **Groq-accelerated AI layer:** Three grounded LLM features on the Groq API — bounded agentic **triage**, retrieval-grounded operator **chat** (BM25 over incident history), and one-click **incident reports** — each built only from real aggregated data, with citations filtered in code and an advisory label. Groq absent/unreachable degrades to a clean error, never a crash.
 * **MITRE ATT&CK attribution & reputation:** Flagged flows are attributed to ATT&CK techniques by a curated two-stage model (never an LLM), and enriched with third-party IP reputation (AbuseIPDB / blocklist.de).
 * **Outbound alerting:** Config-driven generic webhook (Slack/Discord-compatible) on critical events, throttled against alert storms and off by default.
