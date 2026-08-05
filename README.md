@@ -2,7 +2,7 @@
 ![SecOps-AI console: stat strip, threat map, live detection feed with ATT&CK badges, and traffic charts](docs/screenshots/console-overview.jpg)
 *The console on a fresh `docker compose up`: the demo seed replays benign public-IP traffic (map spread) plus the in-scope attack capture, so the feed shows suspicious flows with ATT&CK technique badges and working triage/report actions — all real data through the live pipeline.*
 
-# SecOps-AI: Real-Time AI-Driven SIEM Threat Operator
+# SecOps-AI — Real-Time Network Flow Threat Detection & AI Triage
 
 **Live: [project page](https://zaidzyy.github.io/SecOps-AI/) ·
 [interactive demo](https://zaidzyy.github.io/SecOps-AI/demo.html)** — the
@@ -91,11 +91,29 @@ Stage 2, which names the attack family and maps it to an ATT&CK technique — th
 never overrides the gate's verdict.
 
 * **Flow-based ML threat detection:** Sniffed packets are aggregated into bidirectional flows (`flow_tracker.py`) and scored by a gradient-boosted tree classifier we trained ourselves on CIC-IDS-2017 flow features (`cnn_engine.py`). See **Threat Detection Engine** below for the model, its held-out metrics, and why the borrowed `SecIDS-CNN.h5` is not used for inference.
-* **Sharded ingestion pipeline:** A Flask-SocketIO server with a flow-key-sharded capture→enrichment→single-writer pipeline (`pipeline.py`): telemetry streamed to the console over WebSocket, TTL-cached geo/reputation enrichment, and concurrent system-metric tracking (CPU, RAM, disk).
+* **Sharded ingestion pipeline:** A Flask-SocketIO server with a flow-key-sharded capture→enrichment→single-writer pipeline (`pipeline.py`): telemetry streamed to the console over WebSocket, TTL-cached geo/reputation enrichment, and concurrent system-metric tracking (CPU, RAM, disk). Measured at **24.8× vs synchronous · benchmark** — see below for what that does and does not mean.
 * **Groq-accelerated AI layer:** Three grounded LLM features on the Groq API — bounded agentic **triage**, retrieval-grounded operator **chat** (BM25 over incident history), and one-click **incident reports** — each built only from real aggregated data, with citations filtered in code and an advisory label. Groq absent/unreachable degrades to a clean error, never a crash.
 * **MITRE ATT&CK attribution & reputation:** Flagged flows are attributed to ATT&CK techniques by a curated two-stage model (never an LLM), and enriched with third-party IP reputation (AbuseIPDB / blocklist.de).
 * **Outbound alerting:** Config-driven generic webhook (Slack/Discord-compatible) on critical events, throttled against alert storms and off by default.
 * **SOC Console:** A self-contained operator dashboard (hand-written CSS, vendored Chart.js/Socket.IO, bundled world GeoJSON — no CDN, no tile server, renders offline): live threat map, ATT&CK-badged detection feed, pipeline counters, the coverage panel, and the triage / chat / report actions. See **SOC Console** below.
+
+**What "24.8× vs synchronous · benchmark" means, stated in full.**
+`scripts/bench_pipeline.py` replays a **4 800-packet, 300-unique-public-IP**
+capture through the real path, with the geo/reputation network **stubbed at a
+fixed 10 ms simulated lookup latency** — stubbed both so the benchmark cannot
+hammer geolocation-db.com and blocklist.de, and so the number measures pipeline
+architecture instead of internet jitter. Doing that work synchronously per
+packet sustains **38.6 pkt/s** (5 701 HTTP calls); the staged pipeline sustains
+**958.4 pkt/s** (602 calls, because the TTL cache collapses repeats). That
+ratio is the 24.8×.
+
+Three honest limits on it: it is a **controlled benchmark, not live traffic**;
+10 ms is deliberately conservative against real APIs that answer in 50–200 ms,
+so it understates the bottleneck it removes; and it is **not** comparable to
+the later flow-sharding measurements, which were A/B'd separately on one
+machine and moved throughput ~880 → ~920 pkt/s (about 4%). Sharding was a
+correctness fix for flow ordering, not a throughput feature — the reasoning is
+in `pipeline.py`'s module docstring.
 
 ---
 

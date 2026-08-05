@@ -1170,7 +1170,7 @@ if __name__ == '__main__':
                  "and put it in .env or the environment, then restart.")
 
     print("="*75)
-    print("🚀 SECOPS-AI: AI-DRIVEN REAL-TIME SIEM THREAT OPERATOR PIPELINE INITIALIZED")
+    print("🚀 SECOPS-AI: REAL-TIME NETWORK FLOW THREAT DETECTION -- PIPELINE INITIALIZED")
     print("🛡️ Real-Time Packet Sniffing Engine & Groq LLM Triage Accelerator Active")
     print("="*75)
 
