@@ -1,7 +1,7 @@
 # SecOps-AI — Real-Time Network Flow Threat Detection & AI Triage
 
-**Live, no backend needed:
-[interactive demo](https://zaidzyy.github.io/SecOps-AI/d)**
+**Live, no backend:
+[interactive demo](https://zaidzyy.github.io/SecOps-AI/)**
 
 ![SecOps-AI project page: the hero and the headline metrics strip](docs/screenshots/landing-page.jpg)
 
