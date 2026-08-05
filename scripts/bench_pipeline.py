@@ -23,9 +23,13 @@ Reference numbers on the 4800-packet / 300-public-IP capture at sim_ms=10:
     3-stage pipeline               958.4 pkt/s    602 HTTP calls
     flow-sharded, no flow lock     ~920 pkt/s     602 HTTP calls
 
-Compare the first two only as orders of magnitude; they were measured in another
-session. The sharding change was A/B'd on ONE machine back to back, which is the
-only comparison worth trusting:
+The first two lines are a single same-session before/after -- synchronous vs
+3-stage on the same capture, same machine, same run -- so 38.6 -> 958.4 is a
+directly comparable measurement of what staging the pipeline bought.
+
+The third line is NOT part of that run: it was measured later, so comparing it
+against the first two would cross sessions. That is exactly why the sharding
+change got its own back-to-back A/B, which is the only way to read it:
 
     3-stage pipeline (shared queue + flow lock)   876.9 / 883.5 / 880.3  -> ~880
     flow-sharded (one tracker per worker, no lock) 902.6 / 941.5 / 920.9 -> ~920
