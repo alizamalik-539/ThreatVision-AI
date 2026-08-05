@@ -41,6 +41,9 @@
   .navbtn{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
     padding:8px 15px;border-radius:999px;background:var(--accent);color:#04222a;font-weight:700;cursor:pointer;border:none;white-space:nowrap}
   .navbtn:hover{background:#67e8f9}
+  .navcta{display:flex;gap:9px;align-items:center}
+  .navbtn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600}
+  .navbtn.ghost:hover{background:transparent;border-color:var(--accent);color:var(--accent)}
   @media(max-width:820px){.nl{display:none}nav{gap:16px}}
 
   header{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:130px 22px 70px}
@@ -139,8 +142,12 @@
   <div class="nl">
     <a href="#pipeline">Pipeline</a><a href="#engine">Engine</a><a href="#scope">Scope</a>
   </div>
-  <!-- data-console-cta: when served by the Flask app this becomes "Open console" -> /console -->
-  <a class="navbtn" data-console-cta href="https://github.com/Zaidzyy/SecOps-AI">View on GitHub</a>
+  <div class="navcta">
+    <!-- data-demo-cta: relative on Pages, absolute when the Flask app serves this page -->
+    <a class="navbtn" data-demo-cta href="demo.html">Try the demo</a>
+    <!-- data-console-cta: when served by the Flask app this becomes "Open console" -> /console -->
+    <a class="navbtn ghost" data-console-cta href="https://github.com/Zaidzyy/SecOps-AI">View on GitHub</a>
+  </div>
 </nav>
 
 <div class="wrap">
@@ -149,7 +156,8 @@
   <h1>Threat detection,<br>honestly measured.</h1>
   <p class="lede">A real-time network flow IDS with a classifier trained in-repo on CIC-IDS-2017, MITRE ATT&amp;CK attribution, and a grounded AI layer that explains every alert from real data — and says so when it doesn't know.</p>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/Zaidzyy/SecOps-AI">View on GitHub</a>
+    <a class="btn primary" data-demo-cta href="demo.html">Try the demo</a>
+    <a class="btn" href="https://github.com/Zaidzyy/SecOps-AI">View on GitHub</a>
     <a class="btn" href="#scope">Read the metrics</a>
   </div>
 

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<!-- Print-optimized incident report view (Feature 5). Self-contained: inline
+     CSS, no CDN, no scripts beyond the print button — the PDF path is the
+     browser's own Print -> Save as PDF, so the container needs no PDF library.
+     All report values render through Jinja autoescaping: the narrative is LLM
+     output and must never reach the page as raw HTML. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident report: detection #89 -- Network Denial of Service from 75.75.58.79</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font: 14px/1.55 Georgia, "Times New Roman", serif;
+    color: #1a2233; background: #f3f4f7; margin: 0;
+  }
+  .sheet {
+    max-width: 820px; margin: 24px auto; padding: 48px 56px;
+    background: #fff; border: 1px solid #d8dce4;
+  }
+  .toolbar { max-width: 820px; margin: 16px auto 0; display: flex; gap: 8px; }
+  .toolbar a, .toolbar button {
+    font: 13px system-ui, sans-serif; padding: 6px 14px; cursor: pointer;
+    border: 1px solid #33415c; background: #33415c; color: #fff;
+    text-decoration: none; border-radius: 3px;
+  }
+  .toolbar .secondary { background: #fff; color: #33415c; }
+  h1 { font-size: 21px; margin: 0 0 6px; }
+  h2 {
+    font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+    color: #47536b; border-bottom: 1px solid #d8dce4;
+    padding-bottom: 4px; margin: 26px 0 10px;
+  }
+  .advisory {
+    font: 12px system-ui, sans-serif; color: #7a4a00; background: #fdf3e0;
+    border: 1px solid #e8cf9e; padding: 8px 12px; margin: 14px 0;
+  }
+  .meta { font: 12px system-ui, sans-serif; color: #5b6478; }
+  .sev {
+    display: inline-block; font: bold 11px system-ui, sans-serif;
+    letter-spacing: .06em; text-transform: uppercase; padding: 2px 10px;
+    border-radius: 3px; color: #fff; background: #5b6478; vertical-align: 2px;
+  }
+  .sev-low { background: #2e7d32; }  .sev-medium { background: #b58900; }
+  .sev-high { background: #d2622a; } .sev-critical { background: #b02a2a; }
+  table {
+    border-collapse: collapse; width: 100%;
+    font: 12.5px system-ui, sans-serif; margin: 8px 0;
+  }
+  th, td { border: 1px solid #d8dce4; padding: 5px 9px; text-align: left; }
+  th { background: #eef0f4; font-weight: 600; }
+  td.focal { font-weight: 600; }
+  ol, ul { margin: 6px 0; padding-left: 22px; }
+  .gaps { color: #7a4a00; }
+  .footer {
+    margin-top: 30px; padding-top: 10px; border-top: 1px solid #d8dce4;
+    font: 11px system-ui, sans-serif; color: #7d8496;
+  }
+  @media print {
+    body { background: #fff; }
+    .sheet { border: 0; margin: 0; padding: 0; max-width: none; }
+    .toolbar { display: none; }
+    h2 { break-after: avoid; }
+    table, .advisory { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button onclick="window.print()">Print / Save as PDF</button>
+  <a class="secondary" href="89.md">Download Markdown</a>
+</div>
+<div class="sheet">
+  <h1>Incident report: detection #89 -- Network Denial of Service from 75.75.58.79</h1>
+  <div class="meta">
+    <span class="sev sev-high">high</span>
+    &nbsp;generated 2026-08-05 14:58:51Z · model llama-3.3-70b-versatile
+  </div>
+  <div class="advisory">AI-generated incident report (advisory) — the narrative below was
+    synthesized by an LLM from aggregated SecOps-AI data; the factual tables
+    are built directly from database rows. Advisory, for a human operator.</div>
+
+  <h2>Executive summary</h2>
+  <p>A suspicious flow was detected from 75.75.58.79 to 93.184.216.34, attributed to a Network Denial of Service (DDoS) attack with high confidence. The attack involved 7 packets and lasted for 0.06 seconds. The source IP has one prior suspicious detection.</p>
+
+  <h2>Narrative</h2>
+  <p>On August 5, 2026, at 14:10:43, a suspicious flow was detected from 75.75.58.79 to 93.184.216.34, which was attributed to a Network Denial of Service (DDoS) attack. The flow had a confidence level of 1.0 and involved 7 packets, with 3 packets sent forward and 4 packets sent backward. The source IP 75.75.58.79 has one prior suspicious detection. However, there is limited information available about the reputation of the source IP, as the reputation source &#39;blocklist.de&#39; only provides report counts and not an abuse confidence score. Additionally, there is no information available about prior suspicious detections from this source IP beyond this one.</p>
+
+  <h2>Detection</h2>
+  <table>
+    <tr><th>Detection id</th><td>#89</td>
+        <th>Verdict</th><td>suspicious
+            (1.0)</td></tr>
+    <tr><th>Source</th><td>75.75.58.79</td>
+        <th>Destination</th><td>93.184.216.34:80</td></tr>
+    <tr><th>Protocol</th><td>6</td>
+        <th>Country</th><td>United States, Fredericksburg, Virginia</td></tr>
+    <tr><th>Duration (s)</th><td>0.06261992454528809</td>
+        <th>Timestamp</th><td>2026-08-05 14:10:43</td></tr>
+    <tr><th>Packets fwd/bwd</th><td>3 / 4</td>
+        <th>Bytes fwd/bwd</th><td>26 / 11601</td></tr>
+  </table>
+
+  <h2>MITRE ATT&amp;CK mapping</h2>
+  <ul>
+    <li><strong>Technique:</strong>
+      T1498
+      Network Denial of Service</li>
+    <li><strong>Tactic:</strong> Impact</li>
+    <li><strong>Attack family (Stage-2 attributor):</strong>
+      ddos</li>
+  </ul>
+
+  <h2>Indicators (IOCs)</h2>
+  <table>
+    <tr><th>Type</th><th>Value</th><th>Role</th></tr>
+    
+    <tr><td>ipv4</td>
+        <td>75.75.58.79</td>
+        <td>source of the flagged flow</td></tr>
+    
+    <tr><td>ipv4</td>
+        <td>93.184.216.34</td>
+        <td>target of the flagged flow</td></tr>
+    
+    <tr><td>dst_ports</td>
+        <td>80</td>
+        <td>destination ports touched in suspicious flows from the source</td></tr>
+    
+    <tr><td>port_spread</td>
+        <td>1</td>
+        <td>distinct destination ports across all recorded flows involving the source</td></tr>
+    
+  </table>
+
+  <h2>Timeline</h2>
+  <table>
+    <tr><th>Time (UTC)</th><th>Detection</th><th>Event</th></tr>
+    
+    <tr><td>2026-08-05 14:10:43</td>
+        <td class="focal">#89 (this report)</td>
+        <td>suspicious flow to 93.184.216.34:80 attributed T1498 Network Denial of Service</td></tr>
+    
+  </table>
+
+  <h2>Source IP activity</h2>
+  <ul>
+    <li>Recorded flows involving the source:
+        1
+        (1 suspicious)</li>
+    <li>Distinct destination ports touched:
+        1</li>
+    <li>Total suspicious detections from the source:
+        1</li>
+  </ul>
+
+  <h2>Third-party reputation</h2>
+  
+  <ul>
+    <li>Source: blocklist.de</li>
+    <li>Abuse confidence score:
+        — (source provides report counts only)</li>
+    <li>Reports: 0</li>
+  </ul>
+  
+
+  <h2>Prior AI triage</h2>
+  
+  <ul>
+    <li>Severity: high</li>
+    <li>Summary: Suspicious flow from 75.75.58.79 to 93.184.216.34 with Network Denial of Service technique</li>
+    <li>Likely intent: DDoS attack on the destination IP</li>
+    <li>Generated: 2026-08-05 14:55:39Z</li>
+  </ul>
+  
+
+  <h2>Recommended actions (advisory)</h2>
+  <ol>
+    <li>Engage upstream provider / DDoS scrubbing for the targeted prefix.</li><li>Apply rate limits or ACLs for the offending source addresses at the network edge.</li><li>Monitor link saturation and packet-drop counters until traffic returns to baseline.</li>
+    
+  </ol>
+
+  <h2>Source detections cited</h2>
+  <p>#89
+     </p>
+
+  <h2>Known data gaps</h2>
+  <ul class="gaps">
+    <li>reputation source &#39;blocklist.de&#39; provides report counts, not a 0-100 abuse confidence score</li><li>no prior suspicious detections from this source IP beyond this one</li>
+    
+  </ul>
+
+  <div class="footer">AI-generated incident report (advisory) — SecOps-AI incident report for
+    detection #89 · 2026-08-05 14:58:51Z</div>
+</div>
+
+</body>
+</html>

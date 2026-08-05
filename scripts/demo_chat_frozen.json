@@ -1,0 +1,195 @@
+{
+ "generated_from": "http://localhost:5000",
+ "answers": [
+  {
+   "question": "What did 193.0.4.146 do, and should I be worried about it?",
+   "response": "193.0.4.146 initiated a suspicious connection to 93.184.216.34 on port 80, classified as a potential Endpoint Denial of Service (DoS) attack. This warrants further investigation.",
+   "citations": [
+    {
+     "country": "Netherlands, Unknown, Unknown",
+     "id": 72,
+     "src_ip": "193.0.4.146",
+     "technique_id": "T1499",
+     "technique_name": "Endpoint Denial of Service",
+     "timestamp": "2026-08-05 14:10:41"
+    }
+   ]
+  },
+  {
+   "question": "Show me the T1046 Network Service Discovery detections.",
+   "response": "Multiple T1046 Network Service Discovery detections were found, all targeting 93.184.216.34:80 from various source IPs including 60.216.85.80, 166.57.34.111, 76.136.201.21, 131.203.88.83, 185.39.166.175, and 49.160.78.38.",
+   "citations": [
+    {
+     "country": "China, Unknown, Shandong",
+     "id": 107,
+     "src_ip": "60.216.85.80",
+     "technique_id": "T1046",
+     "technique_name": "Network Service Discovery",
+     "timestamp": "2026-08-05 14:10:43"
+    },
+    {
+     "country": "United States, Unknown, Unknown",
+     "id": 54,
+     "src_ip": "166.57.34.111",
+     "technique_id": "T1046",
+     "technique_name": "Network Service Discovery",
+     "timestamp": "2026-08-05 14:10:28"
+    },
+    {
+     "country": "United States, Unknown, Unknown",
+     "id": 57,
+     "src_ip": "76.136.201.21",
+     "technique_id": "T1046",
+     "technique_name": "Network Service Discovery",
+     "timestamp": "2026-08-05 14:10:29"
+    },
+    {
+     "country": "New Zealand, Wellington, Wellington",
+     "id": 78,
+     "src_ip": "131.203.88.83",
+     "technique_id": "T1046",
+     "technique_name": "Network Service Discovery",
+     "timestamp": "2026-08-05 14:10:42"
+    },
+    {
+     "country": "Ireland, Athlone, County Westmeath",
+     "id": 79,
+     "src_ip": "185.39.166.175",
+     "technique_id": "T1046",
+     "technique_name": "Network Service Discovery",
+     "timestamp": "2026-08-05 14:10:42"
+    },
+    {
+     "country": "South Korea, Unknown, Unknown",
+     "id": 80,
+     "src_ip": "49.160.78.38",
+     "technique_id": "T1046",
+     "technique_name": "Network Service Discovery",
+     "timestamp": "2026-08-05 14:10:42"
+    }
+   ]
+  },
+  {
+   "question": "Tell me about the Endpoint Denial of Service flows.",
+   "response": "Multiple Endpoint Denial of Service flows detected targeting 93.184.216.34:80 from various source IPs including 37.4.175.143, 59.246.32.135, 222.37.60.128, 193.0.4.146, 109.54.149.93, 85.181.1.188, originating from countries such as Germany, China, Netherlands, and Italy.",
+   "citations": [
+    {
+     "country": "Germany, Unknown, Unknown",
+     "id": 64,
+     "src_ip": "37.4.175.143",
+     "technique_id": "T1499",
+     "technique_name": "Endpoint Denial of Service",
+     "timestamp": "2026-08-05 14:10:31"
+    },
+    {
+     "country": "China, Unknown, Unknown",
+     "id": 65,
+     "src_ip": "59.246.32.135",
+     "technique_id": "T1499",
+     "technique_name": "Endpoint Denial of Service",
+     "timestamp": "2026-08-05 14:10:31"
+    },
+    {
+     "country": "China, Unknown, Unknown",
+     "id": 67,
+     "src_ip": "222.37.60.128",
+     "technique_id": "T1499",
+     "technique_name": "Endpoint Denial of Service",
+     "timestamp": "2026-08-05 14:10:41"
+    },
+    {
+     "country": "Netherlands, Unknown, Unknown",
+     "id": 72,
+     "src_ip": "193.0.4.146",
+     "technique_id": "T1499",
+     "technique_name": "Endpoint Denial of Service",
+     "timestamp": "2026-08-05 14:10:41"
+    },
+    {
+     "country": "Italy, Unknown, Unknown",
+     "id": 76,
+     "src_ip": "109.54.149.93",
+     "technique_id": "T1499",
+     "technique_name": "Endpoint Denial of Service",
+     "timestamp": "2026-08-05 14:10:41"
+    },
+    {
+     "country": "Germany, Taufkirchen, Bavaria",
+     "id": 88,
+     "src_ip": "85.181.1.188",
+     "technique_id": "T1499",
+     "technique_name": "Endpoint Denial of Service",
+     "timestamp": "2026-08-05 14:10:42"
+    }
+   ]
+  },
+  {
+   "question": "What happened with 60.216.85.80?",
+   "response": "60.216.85.80 performed a port scan on 93.184.216.34, targeting port 80, classified as Network Service Discovery (T1046) with high confidence (0.9714)",
+   "citations": [
+    {
+     "country": "China, Unknown, Shandong",
+     "id": 107,
+     "src_ip": "60.216.85.80",
+     "technique_id": "T1046",
+     "technique_name": "Network Service Discovery",
+     "timestamp": "2026-08-05 14:10:43"
+    }
+   ]
+  },
+  {
+   "question": "Which detections came from Brazil?",
+   "response": "Detections from Brazil originated from IP 200.221.11.100 and targeted IP 93.184.216.34 on various ports including 8080, 80, 445, 22, and 3389.",
+   "citations": [
+    {
+     "country": "Brazil, Unknown, Unknown",
+     "id": 1,
+     "src_ip": "200.221.11.100",
+     "technique_id": null,
+     "technique_name": null,
+     "timestamp": "2026-08-05 14:10:08"
+    },
+    {
+     "country": "Brazil, Unknown, Unknown",
+     "id": 11,
+     "src_ip": "200.221.11.100",
+     "technique_id": null,
+     "technique_name": null,
+     "timestamp": "2026-08-05 14:10:08"
+    },
+    {
+     "country": "Brazil, Unknown, Unknown",
+     "id": 15,
+     "src_ip": "200.221.11.100",
+     "technique_id": null,
+     "technique_name": null,
+     "timestamp": "2026-08-05 14:10:08"
+    },
+    {
+     "country": "Brazil, Unknown, Unknown",
+     "id": 29,
+     "src_ip": "200.221.11.100",
+     "technique_id": null,
+     "technique_name": null,
+     "timestamp": "2026-08-05 14:10:10"
+    },
+    {
+     "country": "Brazil, Unknown, Unknown",
+     "id": 30,
+     "src_ip": "200.221.11.100",
+     "technique_id": null,
+     "technique_name": null,
+     "timestamp": "2026-08-05 14:10:10"
+    },
+    {
+     "country": "Brazil, Unknown, Unknown",
+     "id": 32,
+     "src_ip": "200.221.11.100",
+     "technique_id": null,
+     "technique_name": null,
+     "timestamp": "2026-08-05 14:10:10"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecOps-AI — interactive console demo</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2339d5f2' d='M12 2 4 5v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V5l-8-3z'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="demo-assets/console.css">
+    <link rel="stylesheet" href="demo-assets/demo-extra.css">
+    <!-- Everything is served locally: no CDN, no tile server. The console must
+         render on a fresh clone with no network (see IMPROVEMENT_PLAN 3b). -->
+    <script src="demo-assets/chart.umd.min.js" defer></script>
+    <script src="demo-assets/demo-shim.js" defer></script>
+    <script src="demo-assets/console.js" defer></script>
+</head>
+<body class="is-demo">
+
+<div class="demo-banner" role="status">
+    <span class="demo-banner-dot" aria-hidden="true"></span>
+    <span class="demo-banner-text">Interactive demo · pre-recorded data from a real pipeline run · no live capture, no live LLM calls</span>
+    <a class="demo-banner-link" href="index.html">About the project</a>
+    <a class="demo-banner-link" href="https://github.com/Zaidzyy/SecOps-AI">Source on GitHub</a>
+</div>
+
+<header class="topbar">
+    <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V5l-8-3z"/></svg>
+        <span class="brand-name">SECOPS-AI</span>
+        <span class="brand-sub">flow detection console</span>
+    </div>
+    <div class="topbar-right">
+        <span class="chip chip-model" title="Shipped detector and its frontier-chosen operating point">
+            GBT &alpha;=0.5 &middot; thr 0.95
+        </span>
+        <span class="livedot" id="live-indicator" data-state="connecting">
+            <span class="livedot-ring"></span><span class="livedot-core"></span>
+        </span>
+        <span class="live-label" id="live-label">connecting</span>
+    </div>
+</header>
+
+<section class="statstrip" aria-label="Live counters">
+    <div class="stat"><span class="stat-value" id="st-pps">&mdash;</span><span class="stat-label">packets / sec</span></div>
+    <div class="stat"><span class="stat-value" id="st-captured">&mdash;</span><span class="stat-label">packets captured</span></div>
+    <div class="stat"><span class="stat-value" id="st-dropped">&mdash;</span><span class="stat-label">dropped</span></div>
+    <div class="stat"><span class="stat-value" id="st-ips">&mdash;</span><span class="stat-label">unique IPs</span></div>
+    <div class="stat"><span class="stat-value" id="st-flows">&mdash;</span><span class="stat-label">flows classified</span></div>
+    <div class="stat"><span class="stat-value" id="st-suspicious">&mdash;</span><span class="stat-label">suspicious</span></div>
+</section>
+
+<main class="console">
+
+    <section class="panel panel-map" aria-label="Threat map">
+        <header class="panel-head">
+            <h2>Threat map</h2>
+            <span class="panel-meta" id="map-meta"></span>
+        </header>
+        <div class="map-wrap">
+            <svg id="worldmap" role="img" aria-label="World map of detection origins"></svg>
+            <div class="map-tip" id="map-tip" hidden></div>
+            <div class="map-empty" id="map-empty" hidden>
+                No located detections in this recording.
+            </div>
+        </div>
+        <footer class="map-legend">
+            <span class="lg"><span class="lg-dot lg-normal"></span>normal</span>
+            <span class="lg"><span class="lg-dot lg-suspicious"></span>suspicious</span>
+            <span class="lg lg-note">dot size = detections at location</span>
+        </footer>
+    </section>
+
+    <section class="panel panel-feed" aria-label="Detection feed">
+        <header class="panel-head">
+            <h2>Detection feed</h2>
+            <div class="seg" role="tablist" aria-label="Filter detections">
+                <button class="seg-btn is-active" id="feed-all" role="tab">All</button>
+                <button class="seg-btn" id="feed-sus" role="tab">Suspicious</button>
+            </div>
+        </header>
+        <div class="feed" id="feed" tabindex="0"></div>
+        <div class="feed-empty" id="feed-empty" hidden>
+            No detections yet. Start sniffing or replay a capture to fill the feed.
+        </div>
+        <footer class="pager">
+            <button class="btn" id="feed-prev">Newer</button>
+            <span class="pager-info" id="feed-page">&mdash;</span>
+            <button class="btn" id="feed-next">Older</button>
+        </footer>
+    </section>
+
+    <section class="panel panel-rate" aria-label="Traffic rate">
+        <header class="panel-head">
+            <h2>Traffic rate</h2>
+            <span class="panel-meta"><span class="big-inline" id="rate-now">0</span> pkt/s</span>
+        </header>
+        <div class="chart-wrap"><canvas id="rate-chart"></canvas></div>
+    </section>
+
+    <section class="panel panel-origins" aria-label="Detection origins">
+        <header class="panel-head">
+            <h2>Top origins</h2>
+            <span class="panel-meta">by located detections</span>
+        </header>
+        <div class="chart-wrap"><canvas id="origin-chart"></canvas></div>
+    </section>
+
+    <section class="panel panel-host" aria-label="Host health">
+        <header class="panel-head">
+            <h2>Host health</h2>
+            <span class="panel-meta" id="host-meta"></span>
+        </header>
+        <div class="chart-wrap chart-wrap-cpu"><canvas id="cpu-chart"></canvas></div>
+        <div class="meters">
+            <div class="meter"><span class="meter-label">memory</span>
+                <span class="meter-track"><span class="meter-fill" id="mem-fill"></span></span>
+                <span class="meter-value" id="mem-value">&mdash;</span></div>
+            <div class="meter"><span class="meter-label">disk</span>
+                <span class="meter-track"><span class="meter-fill" id="disk-fill"></span></span>
+                <span class="meter-value" id="disk-value">&mdash;</span></div>
+        </div>
+    </section>
+
+    <section class="panel panel-attack" aria-label="ATT&amp;CK coverage">
+        <header class="panel-head">
+            <h2>ATT&amp;CK coverage</h2>
+            <span class="panel-meta">techniques observed (Stage-2 attribution)</span>
+        </header>
+        <div class="attack-list" id="attack-list"></div>
+        <div class="attack-empty" id="attack-empty" hidden>
+            No flagged flows attributed yet.
+        </div>
+        <footer class="attack-foot" id="attack-foot"></footer>
+    </section>
+
+    <section class="panel panel-chat" aria-label="Triage assistant">
+        <header class="panel-head">
+            <h2>Operator chat</h2>
+            <span class="panel-meta">BM25 retrieval over incident history &middot; advisory</span>
+        </header>
+        <div class="chat" id="chat-box">
+            <div class="chat-hint">Ask about incident history &mdash; an IP, a technique, a country. Answers cite the retrieved detections.</div>
+        </div>
+        <div class="chat-input-row">
+            <input type="text" id="chat-input" placeholder="Ask about incident history&hellip;"
+                   autocomplete="off" aria-label="Message the operator chat">
+            <button class="btn btn-accent" id="chat-send">Send</button>
+        </div>
+    </section>
+
+    <section class="panel panel-log" aria-label="Event log">
+        <header class="panel-head">
+            <h2>Event log</h2>
+            <span class="panel-meta">sensor + system events</span>
+        </header>
+        <div class="log" id="log-list"></div>
+        <footer class="pager">
+            <button class="btn" id="log-prev">Newer</button>
+            <span class="pager-info" id="log-page">&mdash;</span>
+            <button class="btn" id="log-next">Older</button>
+        </footer>
+    </section>
+
+</main>
+
+<!-- AI triage report modal (Feature 2). Opened by the Triage action on a
+     suspicious feed row; content is built with DOM text nodes in console.js. -->
+<div class="modal-overlay" id="triage-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="triage-title">
+        <header class="modal-head">
+            <h2 id="triage-title">AI triage</h2>
+            <span class="advisory-tag">AI-generated &middot; advisory</span>
+            <button class="modal-close" id="triage-close" aria-label="Close triage report">&times;</button>
+        </header>
+        <div class="modal-body" id="triage-body"></div>
+    </div>
+</div>
+
+<footer class="foot">
+    <span>Detector: gradient-boosted trees on 6 flow features &middot; operating point &alpha;=0.5 / thr 0.95, chosen on a validation frontier</span>
+    <span>Scope: volumetric DoS/DDoS + rate-based &middot; per-flow benign FPR budget &le;1% &middot; held-out test FPR 0.15%</span>
+</footer>
+
+</body>
+</html>

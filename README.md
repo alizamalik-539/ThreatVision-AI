@@ -4,10 +4,13 @@
 
 # SecOps-AI: Real-Time AI-Driven SIEM Threat Operator
 
-**[Project page → zaidzyy.github.io/SecOps-AI](https://zaidzyy.github.io/SecOps-AI/)** — the
-metrics, the pipeline, and the scope caveats, without cloning anything. The same
-page is the app's public front door: running the console serves it at `/`, with
-the operator console itself at `/console` behind the login gate.
+**[Project page → zaidzyy.github.io/SecOps-AI](https://zaidzyy.github.io/SecOps-AI/)** ·
+**[Interactive demo → /demo.html](https://zaidzyy.github.io/SecOps-AI/demo.html)** — the
+metrics, the pipeline, and a working console you can click through, without
+cloning anything. The project page is also the app's public front door: running
+the console serves it at `/`, with the operator console itself at `/console`
+behind the login gate. See **Interactive demo** below for what the demo is and,
+just as importantly, what it is not.
 
 SecOps-AI is a real-time **network flow** threat-detection console. It captures
 live traffic — or replays a pcap through the identical path — aggregates packets
@@ -151,6 +154,53 @@ not a storm. The payload carries technique, IP, severity, reputation,
 timestamp, and a concise summary. Delivery failures are logged and swallowed
 — the pipeline worker never notices, and a failed alert is not retried
 (storms are worse than one lost alert).
+
+---
+
+## 🎬 Interactive demo (GitHub Pages, no backend)
+
+**[zaidzyy.github.io/SecOps-AI/demo.html](https://zaidzyy.github.io/SecOps-AI/demo.html)**
+
+A fully client-side console you can click through — feed, threat map, filter,
+AI triage, incident reports, and the operator chat — with no server, no
+database, and no API keys anywhere in the page.
+
+**It runs the real frontend.** `console.js` and `console.css` are *copied
+verbatim* out of `static/` by the export script and are byte-compared in
+`tests/test_demo_export.py`, so the demo can never quietly become a fork of the
+console. What replaces the backend is `scripts/demo_shim.js`: it intercepts
+`fetch` for the console's own endpoints, answers them out of `demo-data.json`,
+and stands in for Socket.IO with a fake socket that replays recorded detections
+on a timer.
+
+**What it is not.** The banner says so on every screen and it is worth
+repeating here: *pre-recorded data from a real pipeline run — no live capture,
+no live LLM calls.* Every number, verdict, ATT&CK attribution, triage report,
+incident report and chat answer is genuine output that the real pipeline
+produced during a seeded container run; none of it is generated in your
+browser, and nothing is invented to fill gaps. The live indicator reads
+`replay · recorded run` rather than `sensor live`, the chat can only answer the
+questions that were recorded (it offers them as chips and says so plainly for
+anything else), and `packets_captured` is the packet total summed from the
+replayed flows because a pcap replay never touches a NIC counter.
+
+**Privacy.** The demo publishes a database, so the export refuses to run on
+anything but a freshly seeded container. `scripts/export_demo_data.py` aborts
+unless every address in the export appears in `samples/*.pcap`, none are
+RFC1918/loopback/link-local, the capture window is minutes rather than days,
+and no account or key material is present. The developer's local
+`system_metrics.db` — real home network traffic — is rejected on identity
+alone. Those refusals have their own tests.
+
+Regenerating it (needs Docker and a Groq key; the AI content is billed once,
+then frozen):
+
+```bash
+docker compose down -v && docker compose up -d     # fresh seeded container
+python scripts/pregenerate_demo_ai.py              # triage/report/chat + host metrics
+python scripts/export_demo_data.py                 # -> docs/demo*.{html,json}
+python -m http.server -d docs 8000                 # http://localhost:8000/demo.html
+```
 
 ---
 
