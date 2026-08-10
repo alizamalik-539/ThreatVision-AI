@@ -1,7 +1,8 @@
 <h1 align="center"> SecOps-AI — Real-Time Network Flow Threat Detection & AI Triage </h1>
 
-**Live, no backend:
-[interactive demo](https://zaidzyy.github.io/SecOps-AI/)**
+<p align="center">
+<a href="https://zaidzyy.github.io/SecOps-AI/"><b>zaidzyy.github.io/SecOps-AI</b></a>
+</p>
 
 ![SecOps-AI project page: the hero and the headline metrics strip](docs/screenshots/landing-page.jpg)
 
