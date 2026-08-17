@@ -4,7 +4,11 @@
 <a href="https://zaidzyy.github.io/SecOps-AI/"><b>zaidzyy.github.io/SecOps-AI</b></a>
 </p>
 
-https://github.com/user-attachments/assets/6d80d32d-5925-412b-b64b-e2cd93cd62f5
+
+
+https://github.com/user-attachments/assets/be243b05-84c4-48a2-82c9-2d9579e438da
+
+
 
 
 
