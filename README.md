@@ -1,10 +1,16 @@
-# SecOps-AI — Real-Time Network Flow Threat Detection & AI Triage
+<h1 align="center"> SecOps-AI — Real-Time Network Flow Threat Detection & AI Triage </h1>
 
-**Live, no backend needed:
-[project page](https://zaidzyy.github.io/SecOps-AI/) ·
-[interactive demo](https://zaidzyy.github.io/SecOps-AI/demo.html)**
+<p align="center">
+<a href="https://zaidzyy.github.io/SecOps-AI/"><b>zaidzyy.github.io/SecOps-AI</b></a>
+</p>
 
-![SecOps-AI project page: the hero and the headline metrics strip](docs/screenshots/landing-page.jpg)
+
+
+https://github.com/user-attachments/assets/be243b05-84c4-48a2-82c9-2d9579e438da
+
+
+
+
 
 SecOps-AI is a real-time **network flow** threat-detection console. It captures
 live traffic — or replays a pcap through the identical path — aggregates packets
