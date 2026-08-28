@@ -7,6 +7,7 @@
 
 
 https://github.com/user-attachments/assets/be243b05-84c4-48a2-82c9-2d9579e438da
+<p align="center"><sub>Video made entirely using Hyperframes × Claude Code</sub></p>
 
 
 
